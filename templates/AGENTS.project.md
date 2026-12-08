@@ -7,6 +7,8 @@ Complete this file in the consuming project. It supplements the universal `AGENT
 - Name:
 - Purpose:
 - Repository location:
+- Repository identity check (root, remote, branch/upstream):
+- Default workspace and exceptional worktree authorization:
 - Product or service context:
 
 ## Stack and architecture
@@ -22,6 +24,21 @@ Complete this file in the consuming project. It supplements the universal `AGENT
 - Test paths:
 - Configuration and infrastructure paths:
 - Documentation paths:
+
+## Knowledge and code understanding
+
+- Project-private wiki root and identity:
+- Permitted Engineering / Agentic Engineering knowledge:
+- Wiki permissions and export boundaries:
+- Graphify command and scan scope:
+- Knowledge sources that are authoritative over generated memory:
+- Fallback when Graphify or LLM Wiki is unavailable:
+- Allowed transversal topics for this project: `engineering`, `agentic-engineering`
+- Denied topics: project-private topics and every unlisted topic; deny by default
+- Wiki hub configuration: resolved from the user-local LLM Wiki config; do not commit an absolute path
+- Wiki read permission: orchestrator only, targeted at G0, approximately 1,000 tokens maximum
+- Wiki write permission: orchestrator after G5 human validation only
+- Knowledge authorization limitation: workflow policy only; do not claim technical ACL enforcement
 
 ## Development conventions
 
@@ -40,6 +57,12 @@ List safe, project-specific commands and when to use them:
 - Linting and formatting:
 - Build and packaging:
 - Security and dependency checks:
+- Pipeline-specific preflight commands and required gates:
+
+For pilot tasks, use [templates/task-metrics.md](task-metrics.md). Record measured values
+only; justify every `N/A`. Use the current workspace by default; document and authorize
+any exceptional worktree. Local divergence and modifications are assessed for
+compatibility rather than rejected automatically.
 
 ## Environments and constraints
 
@@ -58,3 +81,16 @@ List safe, project-specific commands and when to use them:
 ## Optional Skills
 
 List only Skills relevant to this project's stack or review needs. Keep their activation conditional.
+
+## Software Factory activation
+
+- Factory entry point: `.codex/skills/software-factory/SKILL.md`.
+- Covered request types: Discovery, Audit, Recovery, Feature Development and Bug Resolution.
+- Activation evidence and applicable gate statuses:
+- Native delegation and workspace constraints:
+
+Invoke the factory skill before specialized skills or implementation for covered work. Keep
+stack-specific commands and boundaries in this adapter; do not copy them into the universal
+factory skill. Synchronize consumer projects deliberately by comparing the source commit/tag,
+working-tree state and local diff, then preserving project-owned instructions and recording
+the result.

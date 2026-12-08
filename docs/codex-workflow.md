@@ -14,6 +14,8 @@ Complexity may reduce ceremony, never safety.
 
 Classify the request as a new product, recovery of an existing system, or evolution/correction. Record affected technical areas and security, data, architecture, regression and deployment risks.
 
+Map the request to exactly one V1 pipeline: Discovery (need or idea), Audit (existing-project assessment), Recovery (unstable project), Feature Development (validated evolution) or Bug Resolution (reproducible defect).
+
 Use the minimum capability that covers the work:
 
 - Product Analyst clarifies goals, users, functional scope and acceptance criteria when needed, especially for a new product.
@@ -25,13 +27,26 @@ Use the minimum capability that covers the work:
 
 Sequence agents by default. Parallel execution or worktrees require explicit human approval and genuinely independent scopes. Do not activate an agent for a redundant status report.
 
+The session orchestrator owns the optional knowledge loop as Knowledge Curator. At G0 it may make one targeted Graphify or LLM Wiki consultation when local sources do not answer the question or when structural impact navigation is useful, then transmit only relevant, sourced context with a target of approximately 1,000 tokens. Agents do not repeat the same consultation. Graphify is never an execution authority: agents verify its result in the source files, approved documentation, contracts and tests. If the graph is absent, stale or unavailable, record degraded mode and continue with local evidence.
+
 Product Analyst precedes Planner when product clarification is needed. Software Architect may precede Planner for recovery or architecture analysis. A simple correction does not activate either systematically.
+
+Every delegation records the task ID, repository root, current workspace/worktree,
+branch/upstream and diff identity, selected pipeline, activation reason and applicable
+gate. The receiving agent confirms that the workspace is accessible and reports
+`PASS`, `FAIL`, `BLOCKED`, `NOT_RUN` or `NOT_APPLICABLE`; unavailable evidence is never
+silently treated as success. The current workspace is the default. A worktree requires
+explicit human authorization and a written task-specific justification. Existing local
+changes and branch divergence are assessed for compatibility with the mission and are
+non-blocking by principle when compatible.
+
+If execution is interrupted, resume only after revalidating repository identity, workspace, branch/worktree, local diff and pending gate state; do not infer completion or replace the workspace.
 
 ## Gates
 
 ### G0 — Preflight
 
-Confirm the requested outcome, exclusions, acceptance criteria, project adapter, applicable profile and optional Skill, current branch/worktree/upstream/local changes, and whether a dedicated branch or explicit authorization is required. Stop when local work, branch divergence, missing authority or an unsafe environment prevents sound progress.
+Confirm the requested outcome, exclusions, acceptance criteria, project adapter, applicable profile and optional Skill, repository identity, accessible current workspace, branch/worktree/upstream/local changes, and whether a dedicated branch or explicit authorization is required. Run only the environment checks required by the selected pipeline: source/read access for Discovery and Audit; relevant runtime, dependencies, services and validation commands for Recovery, Feature Development and Bug Resolution. Local changes and divergence are recorded as compatible or incompatible with the mission; they do not block by principle. Stop when identity, access or compatibility cannot be established, or when the environment is unsafe.
 
 ### G1 — Plan
 
@@ -58,7 +73,7 @@ QA maps acceptance criteria to observable evidence, runs safe relevant checks, s
 
 ### G4 — Review
 
-The Reviewer independently inspects the actual diff and relevant source. Findings are actionable and classified `BLOCKER`, `MAJOR` or `MINOR`, with exact locations, impact and minimal fixes. Owners address findings in scope and QA revalidates affected behavior.
+The Reviewer independently inspects the actual diff and relevant source. The review evidence must include activation reason, reviewer identity/session, workspace and diff identity, independence from implementation and QA ownership, applicable gate, result and limitations. Findings are actionable and classified `BLOCKER`, `MAJOR` or `MINOR`, with exact locations, impact and minimal fixes. Missing scope or independence evidence is `BLOCKED`, not a pass. Owners address findings in scope and QA revalidates affected behavior.
 
 ### Human acceptance
 
@@ -66,7 +81,13 @@ Operational authorization is required before destructive, irreversible or extern
 
 ### G5 — Delivery and CI
 
-Creating or updating a commit, push, pull/merge request, merge or deployment requires explicit authorization. When authorized, check the diff and staged files, state scope/validation/limitations, verify relevant CI, and record remaining risks.
+G5 is forbidden until every required preceding gate is `PASS`; `FAIL`, `BLOCKED`,
+`NOT_RUN` and unjustified `NOT_APPLICABLE` prevent delivery. Creating or updating a
+commit, push, pull/merge request, merge or deployment requires explicit authorization.
+When authorized, check the diff and staged files, state scope/validation/limitations,
+verify relevant CI, and record remaining risks.
+
+After human validation at G5, the orchestrator may prepare a knowledge-capture candidate containing provenance, scope, anonymization and deduplication checks. Writing to a project or transversal wiki remains separately authorized. If the wiki is unavailable, continue from local sources and record degraded mode.
 
 ## Product and architecture artifacts
 
@@ -82,3 +103,5 @@ Evidence: commands and results
 Risks: unresolved risks or missing validation
 Handoff: next owner and required action
 ```
+
+See [pipelines.md](pipelines.md) for the V1 pipeline catalogue and [knowledge-management.md](knowledge-management.md) for retrieval, isolation and capture rules.

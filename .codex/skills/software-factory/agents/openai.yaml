@@ -1,0 +1,7 @@
+interface:
+  display_name: "Software Factory V1"
+  short_description: "Qualify and route factory repository work"
+  default_prompt: "Use $software-factory to qualify this repository task, run G0, route required capabilities and track the applicable gates."
+
+policy:
+  allow_implicit_invocation: true

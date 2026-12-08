@@ -1,0 +1,109 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate workflow assets
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Validate TOML and YAML
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import pathlib
+          import tomllib
+
+          for path in pathlib.Path('.').rglob('*.toml'):
+              with path.open('rb') as stream:
+                  tomllib.load(stream)
+              print(f'valid TOML: {path}')
+          PY
+
+          ruby -e '
+            require "yaml"
+            Dir.glob("**/*.{yml,yaml}", File::FNM_DOTMATCH).sort.each do |file|
+              YAML.load_file(file)
+              puts "valid YAML: #{file}"
+            end
+          '
+
+      - name: Verify required V1 components
+        shell: bash
+        run: |
+          set -euo pipefail
+          required=(
+            AGENTS.md
+            README.md
+            .codex/skills/software-factory/SKILL.md
+            .codex/skills/software-factory/agents/openai.yaml
+            .codex/agents/backend.toml
+            .codex/agents/frontend.toml
+            .codex/agents/planner.toml
+            .codex/agents/product-analyst.toml
+            .codex/agents/qa.toml
+            .codex/agents/reviewer.toml
+            .codex/agents/software-architect.toml
+            docs/codex-workflow.md
+            docs/knowledge-management.md
+            docs/pipelines.md
+            templates/AGENTS.project.md
+            templates/task-metrics.md
+          )
+          for file in "${required[@]}"; do
+            test -s "$file" || { echo "missing or empty required V1 component: $file" >&2; exit 1; }
+          done
+
+      - name: Validate local Markdown links
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import pathlib
+          import re
+          import sys
+          from urllib.parse import unquote, urlsplit
+
+          pattern = re.compile(r"!??\[[^]]*\]\(([^)]+)\)")
+          failures = []
+          for document in pathlib.Path('.').rglob('*.md'):
+              for match in pattern.finditer(document.read_text(encoding='utf-8')):
+                  target = match.group(1).strip().split()[0].strip('<>')
+                  parsed = urlsplit(target)
+                  if parsed.scheme or target.startswith('//') or target.startswith('#'):
+                      continue
+                  candidate = (document.parent / unquote(parsed.path)).resolve()
+                  if not candidate.is_file():
+                      failures.append(f'{document}: missing local link {target}')
+          if failures:
+              print('\n'.join(failures), file=sys.stderr)
+              sys.exit(1)
+          print('local Markdown links: valid')
+          PY
+
+  secrets:
+    name: Scan for secrets
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Gitleaks
+        uses: gitleaks/gitleaks-action@v3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }}
