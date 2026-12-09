@@ -53,3 +53,10 @@ Le contrôle ne peut pas déduire une autorisation humaine ; celle-ci est un par
 - G4 : `GO` — contre-revue indépendante terminée, trois anomalies résolues.
 - G5 : validation humaine accordée le 2026-12-09.
 - Livraison autorisée : commit et push autorisés ; aucune release ne doit être publiée.
+
+## 11. Preuves G3/G4 et clôture G5
+
+- G3 : `PASS` — `bash tests/test-sf-preflight.sh` et `bash -n scripts/sf-preflight.sh tests/test-sf-preflight.sh` réussis ; les cas conformes, upstream omis et G5 sans livrable sont couverts.
+- G4 : `PASS` — Reviewer `01a25cc1-89f6-7a41-91f7-fd1372d77c1d`, contre-revue indépendante des trois anomalies ; aucune régression détectée.
+- Limitation G4 : aucun adapter consommateur concret n’est présent dans ce dépôt ; la cohérence a été vérifiée contre le script et le template Project Adapter.
+- G5 : contrôle final exécuté après validation humaine ; commit/push limités aux fichiers SF-03, sans publication de release.
