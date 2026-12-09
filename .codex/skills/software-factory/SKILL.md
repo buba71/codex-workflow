@@ -16,7 +16,12 @@ Use this skill before any covered repository task. It is stack-independent and d
 
 ## 2. Run G0 preflight
 
-Verify the repository identity, accessible current workspace, branch/worktree, upstream and local changes. Confirm the project adapter, authorization boundaries and required validation environment. Use only the checks required by the selected pipeline. The current workspace is the default; do not use a temporary workspace for persistent work. A separate worktree requires explicit human authorization and a task-specific justification.
+Run the deterministic preflight command exposed by the Project Adapter when available. It
+must verify the Git root, repository identity, accessible workspace, branch/worktree,
+upstream and local changes, and must fail on an unexpected repository. The current
+workspace is the default; a temporary workspace is valid only for tests or with explicit
+authorization and a task-specific justification. Use only the checks required by the
+selected pipeline.
 
 Record G0 as `PASS`, `FAIL`, `BLOCKED`, `NOT_RUN` or justified `NOT_APPLICABLE`. Never infer a gate result from instructions or intent.
 
@@ -37,7 +42,7 @@ Follow the existing procedures in [`docs/codex-workflow.md`](../../../docs/codex
 - G2 is limited to the assigned implementation surface.
 - G3 maps acceptance criteria to reproducible evidence and separates environment blockers from defects.
 - G4 is an independent review of the actual diff when required by risk or pipeline.
-- G5 requires every required preceding gate to be `PASS` and requires human acceptance before delivery, publication or knowledge capture.
+- G5 requires every required preceding gate to be `PASS`, requires the adapter's deterministic preflight to confirm every configured permanent deliverable exists, and requires human acceptance before delivery, publication or knowledge capture.
 
 Use `N/A` only for unavailable metric measurements, with a reason. Use `NOT_APPLICABLE` only for gates that genuinely do not apply, with a reason. Do not commit, push, publish or deploy without explicit authorization.
 

@@ -9,6 +9,10 @@ Complete this file in the consuming project. It supplements the universal `AGENT
 - Repository location:
 - Repository identity check (root, remote, branch/upstream):
 - Default workspace and exceptional worktree authorization:
+- Deterministic preflight command: (must accept `g0` and `g5`, with adapter-supplied values; include the expected upstream)
+- Expected repository root/remote/branch/upstream:
+- Workspace policy: persistent by default; temporary only for tests or explicit authorization
+- Permanent G5 deliverables: (paths passed to the `g5` invocation)
 - Product or service context:
 
 ## Stack and architecture
@@ -58,6 +62,15 @@ List safe, project-specific commands and when to use them:
 - Build and packaging:
 - Security and dependency checks:
 - Pipeline-specific preflight commands and required gates:
+
+The preflight command must verify Git root, repository identity, branch, the configured
+upstream and
+worktree state at G0, and the effective existence of every configured permanent
+deliverable at G5. Its expected values come from this adapter; do not hard-code a
+machine-specific path in the Factory core. A temporary workspace is valid only when
+the adapter marks the purpose as `test` or passes explicit authorization. The reference
+`scripts/sf-preflight.sh` requires Bash and Git and resolves existing paths with
+`cd`/`pwd -P`, without relying on a platform-specific `realpath -e` option.
 
 For pilot tasks, use [templates/task-metrics.md](task-metrics.md). Record measured values
 only; justify every `N/A`. Use the current workspace by default; document and authorize

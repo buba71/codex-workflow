@@ -18,6 +18,8 @@ deliberately after reviewing the diff and recording compatibility.
 - `docs/pipelines.md` — V1 production pipelines, activation and learning loop.
 - `docs/knowledge-management.md` — isolated knowledge spaces, targeted retrieval and authorized capture.
 - `templates/task-metrics.md` — lightweight task measurement template.
+- `scripts/sf-preflight.sh` — deterministic, adapter-configured G0/G5 checks.
+- `tests/test-sf-preflight.sh` — conforming and non-conforming preflight scenarios.
 
 ## Install in a new project
 

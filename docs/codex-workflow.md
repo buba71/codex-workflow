@@ -46,7 +46,7 @@ If execution is interrupted, resume only after revalidating repository identity,
 
 ### G0 — Preflight
 
-Confirm the requested outcome, exclusions, acceptance criteria, project adapter, applicable profile and optional Skill, repository identity, accessible current workspace, branch/worktree/upstream/local changes, and whether a dedicated branch or explicit authorization is required. Run only the environment checks required by the selected pipeline: source/read access for Discovery and Audit; relevant runtime, dependencies, services and validation commands for Recovery, Feature Development and Bug Resolution. Local changes and divergence are recorded as compatible or incompatible with the mission; they do not block by principle. Stop when identity, access or compatibility cannot be established, or when the environment is unsafe.
+Confirm the requested outcome, exclusions, acceptance criteria, project adapter, applicable profile and optional Skill. Run the adapter's deterministic preflight command to verify the Git root, repository identity, accessible current workspace, branch, worktree, upstream and local changes. Refuse an unexpected repository. The current workspace is the default; a temporary workspace is allowed only for tests or explicit authorization. Run only the other environment checks required by the selected pipeline: source/read access for Discovery and Audit; relevant runtime, dependencies, services and validation commands for Recovery, Feature Development and Bug Resolution. Local changes and divergence are recorded as compatible or incompatible with the mission; they do not block by principle. Stop when identity, access or compatibility cannot be established, or when the environment is unsafe.
 
 ### G1 — Plan
 
@@ -87,7 +87,7 @@ commit, push, pull/merge request, merge or deployment requires explicit authoriz
 When authorized, check the diff and staged files, state scope/validation/limitations,
 verify relevant CI, and record remaining risks.
 
-After human validation at G5, the orchestrator may prepare a knowledge-capture candidate containing provenance, scope, anonymization and deduplication checks. Writing to a project or transversal wiki remains separately authorized. If the wiki is unavailable, continue from local sources and record degraded mode.
+Before G5 can pass, the adapter's deterministic preflight must verify the effective existence of every configured deliverable in its permanent destination. After human validation at G5, the orchestrator may prepare a knowledge-capture candidate containing provenance, scope, anonymization and deduplication checks. Writing to a project or transversal wiki remains separately authorized. If the wiki is unavailable, continue from local sources and record degraded mode.
 
 ## Product and architecture artifacts
 
