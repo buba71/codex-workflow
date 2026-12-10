@@ -15,6 +15,12 @@ délégation et conserve la traçabilité des décisions.
 
 G5 est interdit si un gate requis est `FAIL`, `BLOCKED`, `NOT_RUN` ou `NOT_APPLICABLE` sans justification. Les preuves minimales sont le dépôt/racine/workspace, branche, upstream et diff, l’activation des rôles et sous-agents, les préflights exécutés et les résultats de gates. Les contrôles déclaratifs sont les règles ci-dessus ; les handoffs, identités et résultats sont vérifiables ; les contrôles automatisés restent ceux des outils natifs et de l’adaptateur consommateur.
 
+Pour SF-01/SF-02, le manifeste d’activation est initialisé à G0 puis confirmé à G1.
+Chaque agent requis doit référencer une preuve native de délégation rattachée au `task_id`,
+au pipeline et au gate ou agent concerné. Les ajouts de rôles sont justifiés et versionnés ;
+les retraits imposent une requalification et une validation humaine. Le contrôleur local démontre la cohérence du manifeste et l’actualité du diff,
+mais ne peut pas authentifier cryptographiquement un runtime externe.
+
 Le contexte Wiki ou Graphify transmis à une tâche est limité à environ 1 000 tokens. Une seule consultation consolidée à G0 est pilotée par l’orchestrateur ; une nouvelle consultation n’est permise que pour une question distincte, une source mise à jour ou une contradiction à résoudre. Les agents ne relancent pas la même consultation dans la même session.
 
 ## Pipelines V1

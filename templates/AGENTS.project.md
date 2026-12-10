@@ -101,6 +101,8 @@ List only Skills relevant to this project's stack or review needs. Keep their ac
 - Covered request types: Discovery, Audit, Recovery, Feature Development and Bug Resolution.
 - Activation evidence and applicable gate statuses:
 - Native delegation and workspace constraints:
+- Native delegation evidence is mandatory for every required agent; the manifest is not by itself proof of execution.
+- Required-agent list: initialize at G0, confirm at G1, version additions with justification, and require human validation for removals.
 
 Invoke the factory skill before specialized skills or implementation for covered work. Keep
 stack-specific commands and boundaries in this adapter; do not copy them into the universal

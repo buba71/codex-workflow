@@ -40,6 +40,14 @@ explicit human authorization and a written task-specific justification. Existing
 changes and branch divergence are assessed for compatibility with the mission and are
 non-blocking by principle when compatible.
 
+For SF-01/SF-02, the orchestrator initializes the required-agent list at G0 and confirms
+it at G1. Additions are versioned, justified and traced; removing an obligation requires
+requalification and human validation, with no retroactive rewrite. A native delegation
+evidence artifact is mandatory for each required agent. The deterministic validator
+checks manifest consistency, scope identity, Reviewer separation and G4 freshness; it
+cannot authenticate an external runtime, so manifest conformity is never equivalent to
+proof of execution. See [the manifest contract](plans/sf-01-sf-02/manifest-contract.md).
+
 If execution is interrupted, resume only after revalidating repository identity, workspace, branch/worktree, local diff and pending gate state; do not infer completion or replace the workspace.
 
 ## Gates
@@ -88,6 +96,13 @@ When authorized, check the diff and staged files, state scope/validation/limitat
 verify relevant CI, and record remaining risks.
 
 Before G5 can pass, the adapter's deterministic preflight must verify the effective existence of every configured deliverable in its permanent destination. After human validation at G5, the orchestrator may prepare a knowledge-capture candidate containing provenance, scope, anonymization and deduplication checks. Writing to a project or transversal wiki remains separately authorized. If the wiki is unavailable, continue from local sources and record degraded mode.
+
+The SF-01/SF-02 validator must also pass before G5: missing native delegation, an
+orchestrator substitution, Reviewer overlap with implementation/QA, absent gate proof,
+or a changed in-scope diff after G4 yields `BLOCKED` and never emits `PASS: g5-technical`.
+The validator emits `PASS: g5-technical` before human acceptance; only
+`human_validation=APPROVED` permits `PASS: g5-final`. A G3 `BLOCKED` to `PASS` transition
+retains its initial status and explicit transition evidence; it is not retroactive.
 
 ## Product and architecture artifacts
 
