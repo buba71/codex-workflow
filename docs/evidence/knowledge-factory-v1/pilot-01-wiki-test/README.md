@@ -16,6 +16,6 @@ approved candidates referenced by the durable `PILOT-01` checkpoint.
 
 ## Durable references
 
-- Source checkpoint: [PILOT-01 checkpoint](../../../../km-03/pilot-01/checkpoint.json)
-- Promotion code: [km03-capitalization.py](../../../../../../scripts/km03-capitalization.py)
-- Targeted test: [test-km03-wiki-integration.sh](../../../../../../tests/test-km03-wiki-integration.sh)
+- Source checkpoint: [PILOT-01 checkpoint](../../km-03/pilot-01/checkpoint.json)
+- Promotion code: [km03-capitalization.py](../../../../scripts/km03-capitalization.py)
+- Targeted test: [test-km03-wiki-integration.sh](../../../../tests/test-km03-wiki-integration.sh)
