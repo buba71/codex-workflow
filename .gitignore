@@ -1,7 +1,19 @@
 # Operating-system metadata
 .DS_Store
 Thumbs.db
+*.lnk
+*:Zone.Identifier
 
 # Local editor settings
 .idea/
 .vscode/
+
+# Local session state
+.superpowers/
+
+# Generated analysis and Python artifacts
+graphify-out/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
