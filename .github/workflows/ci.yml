@@ -92,6 +92,33 @@ jobs:
           print('local Markdown links: valid')
           PY
 
+      - name: Run tests, syntax and integrity checks
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          for test_file in tests/test-*; do
+            bash "$test_file"
+          done
+
+          while IFS= read -r -d '' script_file; do
+            bash -n "$script_file"
+          done < <(find scripts tests -type f -name '*.sh' -print0 | sort -z)
+
+          python -B - <<'PY'
+          import ast
+          import pathlib
+
+          for path in sorted(pathlib.Path('.').rglob('*.py')):
+              if '.git' in path.parts:
+                  continue
+              ast.parse(path.read_text(encoding='utf-8'), filename=str(path))
+              print(f'valid Python syntax: {path}')
+          PY
+
+          bash scripts/runtime-contract.sh validate-result adapters/codex/capabilities.example
+          git diff --check
+
   secrets:
     name: Scan for secrets
     runs-on: ubuntu-latest
