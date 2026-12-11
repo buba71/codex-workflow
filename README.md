@@ -1,6 +1,9 @@
 # codex-workflow
 
-Reusable, stack-neutral Codex workflow for new and existing software projects.
+Reusable, stack-neutral and runtime-neutral Software Factory workflow for new and
+existing software projects. The repository name reflects its initial Codex
+packaging; the Core contracts do not depend on an LLM vendor, model provider,
+agent runtime, programming stack or forge.
 
 La release de référence actuelle est v1.0.0. Le périmètre de travail v1.1.0
 inclut SF-01 à SF-04 et KM-01 à KM-03 ; la validation humaine G5 reste une
@@ -45,6 +48,15 @@ deliberately after reviewing the diff and recording compatibility.
 
 Graphify may be used for targeted code understanding and impact navigation. LLM Wiki may be used for project-private or transversal knowledge when its local permissions and source boundaries are configured. Neither tool replaces source files, tests, human validation, the seven agents or gates G0–G5. See [docs/knowledge-management.md](docs/knowledge-management.md) and [docs/pipelines.md](docs/pipelines.md).
 
+## Capability status
+
+| State | Current boundary |
+| --- | --- |
+| Implemented | Seven bounded profiles, five V1 pipelines, G0–G5 rules, runtime-neutral contracts, KM-03 local capitalization and CI validation. |
+| Tested | Bash/Python syntax, contract rejection paths, generic isolated runtime attestation, knowledge-loop fixtures, Markdown links and secret scanning. |
+| Operational conditionally | `filesystem_isolation` and KM-02 only when the selected runtime or its infrastructure supplies a matching black-box attestation; Graphify and LLM Wiki remain optional. |
+| Not demonstrated | Filesystem isolation inherited by a native provider-specific sub-agent, cryptographic authenticity of an external runtime, and final human G5 acceptance. |
+
 ## Adapt an existing project
 
 Classify its current instructions into universal, stack-specific and project-specific rules. Keep existing business and technical conventions, add the universal workflow once, and place stack-specific commands in the project adapter. Add Skills only for relevant changed surfaces or review concerns.
@@ -58,7 +70,8 @@ Record the consumed source commit/tag in the project adapter or task metrics. Sy
 
 This repository contains workflow documentation, agent profiles, deterministic
 validators, local evidence fixtures and their tests. It has no application code,
-dependency manifest, CI pipeline or deployment configuration. SF-04 is runtime-
+dependency manifest or deployment configuration; it does contain a GitHub Actions
+CI validation pipeline. SF-04 is runtime-
 neutral and demonstrated with a generic isolated fixture; KM-02 is operational
 only when the selected runtime provides the attested OS boundary. No commit,
 push, deployment or release publication is implied.

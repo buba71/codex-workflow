@@ -20,8 +20,10 @@ mission_evidence=docs/evidence/knowledge-factory-v1/pilot-01-wiki-mission.txt
 
 targeted_test=bash tests/test-km03-wiki-integration.sh
 targeted_test_result=PASS
-wiki_lint=/home/david/.codex/plugins/cache/llm-wiki/wiki/1.0.0/bin/llm-wiki lint docs/evidence/knowledge-factory-v1/pilot-01-wiki-test --fail-on critical
+wiki_lint=llm-wiki lint docs/evidence/knowledge-factory-v1/pilot-01-wiki-test --fail-on critical
 wiki_lint_result=PASS critical=0 warning=0 suggestion=0 info=3
+
+reproducibility_note=The historical run used a host-local plugin executable; reproduce the lint with the locally installed llm-wiki executable or the project adapter. The repository does not require that optional local plugin for its CI checks.
 
 historical_evidence=preserved
 gates_modified=NO

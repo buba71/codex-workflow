@@ -7,12 +7,12 @@
 - La restauration dépend de l’accessibilité des remotes privés et de la disponibilité des sauvegardes du hub et de `agent-memory`.
 - Le lint peut produire `inbox/.processed/` localement ; cet artefact doit rester hors publication.
 - Le helper de migration n’est pas une synchronisation récurrente et contient des chemins/opérations dépendants de l’environnement opérateur.
-- **KM-02 — isolation technique :** `BLOCKED`. `codex-cli 0.151.0` accepte les profils `[permissions.<profile>.filesystem]` et les applique à `codex sandbox`, mais le sous-agent natif `codex exec` testé n'hérite pas de `default_permissions` et peut encore lire un wiki client par chemin filesystem/CLI explicite. La preuve complète est conservée dans `experimental/runtime-isolation`.
+- **KM-02 — isolation technique :** `BLOCKED` pour le sous-agent natif `codex exec` testé : il n'hérite pas de l'allowlist filesystem et peut encore lire un wiki client par chemin explicite. Le contrat runtime-neutre bloque toute mission exigeant `filesystem_isolation` sans attestation d'infrastructure ; la preuve et l’addendum sont conservés dans `docs/evidence/km-02/`.
 - **SF-04 — runtime abstraction :** `BLOCKED`. Le contrat et l'adaptateur
   valident les champs déclarés et les preuves fournies, mais le dépôt ne peut
   pas authentifier cryptographiquement l'identité ni l'indépendance d'un
   Reviewer runtime externe. Les preuves complètes sont conservées dans
-  `experimental/runtime-isolation`.
+  `docs/evidence/sf-04/` et `docs/evidence/km-02/`.
 - **KM-03 — déduplication :** la déduplication est déterministe par fingerprint
   du contenu normalisé. Elle ne détecte pas les doublons sémantiquement
   équivalents rédigés différemment ; cette limite est non bloquante pour

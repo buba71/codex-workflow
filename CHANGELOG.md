@@ -18,8 +18,9 @@ Elle n'est ni taguée ni publiée : G5 reste soumis à validation humaine.
 - Preuves durables de PILOT-01 sous `docs/evidence/km-03/`.
 
 Le périmètre de la release n’inclut pas SF-04 ni KM-02. Leurs travaux
-expérimentaux sont préservés dans `experimental/runtime-isolation` et ne sont
-pas nécessaires aux capacités validées de v1.1.0.
+expérimentaux et leurs résultats sont préservés dans `docs/evidence/sf-04/` et
+`docs/evidence/km-02/`; ils ne sont pas nécessaires aux capacités validées de
+v1.1.0.
 
 ### Compatibilité
 
