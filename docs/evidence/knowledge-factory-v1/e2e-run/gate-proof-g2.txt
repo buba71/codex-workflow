@@ -1,0 +1,6 @@
+source=native-delegation
+gate=G2
+task_id=sf-v1-e2e
+pipeline=feature-development
+result=PASS
+implementation_owner=backend

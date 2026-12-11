@@ -1,0 +1,9 @@
+source=native-delegation
+gate=G3
+result=PASS
+task_id=sf-04-runtime-abstraction
+pipeline=feature-development
+runtime_id=01a26136-a8aa-7091-920a-a8add0880934
+evidence=qa.native-tests-and-syntax
+shellcheck=NOT_RUN
+km_02=BLOCKED

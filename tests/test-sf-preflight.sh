@@ -26,6 +26,18 @@ without_upstream=(--repo "$TMP/repo" --remote https://example.invalid/factory.gi
 
 expect_pass "$PREFLIGHT" g0 "${common[@]}" --workspace persistent
 expect_pass "$PREFLIGHT" g5 "${common[@]}" --workspace persistent
+git init -q "$TMP/target"
+git -C "$TMP/target" config user.email test@example.invalid
+git -C "$TMP/target" config user.name test
+git -C "$TMP/target" remote add origin https://example.invalid/project.git
+git -C "$TMP/target" checkout -q -b main
+printf 'target\n' > "$TMP/target/target.txt"
+git -C "$TMP/target" add target.txt
+git -C "$TMP/target" commit -qm initial
+git -C "$TMP/target" update-ref refs/remotes/origin/main HEAD
+git -C "$TMP/target" branch --set-upstream-to=origin/main main >/dev/null
+target_output="$($PREFLIGHT g0 --repo "$TMP/target" --remote https://example.invalid/factory.git --branch main --upstream origin/main --workspace temporary --purpose test --subject factory --factory-root "$ROOT" 2>&1 || true)"
+case "$target_output" in *'FAIL: factory preflight cannot validate project target'*) ;; *) fail 'Factory preflight must reject project target identity' ;; esac
 expect_fail "$PREFLIGHT" g0 "${common[@]}" --repo "$TMP/other"
 expect_fail "$PREFLIGHT" g0 "${common[@]}" --remote https://example.invalid/unexpected.git
 expect_fail "$PREFLIGHT" g0 "${common[@]}" --branch wrong

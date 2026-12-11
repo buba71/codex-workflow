@@ -1,0 +1,9 @@
+mission_id=targeted-agentic-reuse-pilot-01
+mission=preserve runtime-gate evidence before changing a fixture
+query=preserve evidence
+consumer=qa
+decision=Use the retrieved lesson as advisory context; retain project evidence and gates as authoritative.
+result_1=title=Duplicate technical lesson source_path=sources/technical.md article=wiki/concepts/duplicate-technical-lesson.md
+result_2=title=Runtime gate evidence source_path=sources/technical.md article=wiki/concepts/runtime-gate-evidence.md
+provenance_preserved=PASS
+wiki_authority_override=FORBIDDEN

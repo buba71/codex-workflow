@@ -1,0 +1,9 @@
+source=native-delegation
+role=planner
+runtime_id=01a2669b-f52d-7601-8c36-3bcdc21c9961
+mission=confirm fictional scope, roles and acceptance criteria
+status=COMPLETED
+result=PASS
+task_id=sf-v1-e2e
+pipeline=feature-development
+workspace=/tmp/sf-v1-e2e.m9WUUd

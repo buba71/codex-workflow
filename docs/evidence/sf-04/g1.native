@@ -1,0 +1,7 @@
+source=native-delegation
+gate=G1
+result=PASS
+task_id=sf-04-runtime-abstraction
+pipeline=feature-development
+evidence=sf-04-plan-and-scope
+scope=adapters/codex/README.md,adapters/codex/capabilities.example,contracts/agent-roles.tsv,contracts/evidence-v2.md,contracts/runtime-contract.md,docs/codex-workflow.md,docs/plans/sf-01-sf-02/manifest-contract.md,docs/plans/sf-04/plan.md,docs/superpowers/specs/2026-12-10-sf-04-runtime-abstraction-design.md,scripts/runtime-contract.sh,tests/test-runtime-contract.sh

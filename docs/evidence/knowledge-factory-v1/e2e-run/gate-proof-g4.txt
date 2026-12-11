@@ -1,0 +1,7 @@
+source=native-delegation
+gate=G4
+task_id=sf-v1-e2e
+pipeline=feature-development
+result=PASS
+reviewer_independence=backend,qa
+diff_identity=216a00dfbe5cdb126e258c8bb3a0ce7284809c598c368c51e77ce0189e8d4616

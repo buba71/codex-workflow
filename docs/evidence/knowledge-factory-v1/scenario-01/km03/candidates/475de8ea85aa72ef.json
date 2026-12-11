@@ -1,0 +1,19 @@
+{
+  "title": "Keep knowledge advisory and gates authoritative",
+  "content": "The targeted article established that Wiki retrieval is read-only, sourced and bounded, while repository evidence and gates remain authoritative. The scenario therefore transmitted that rule to the selected Software Architect, QA and Reviewer routes, recorded Graphify as not needed for a documentary mission, and kept KM-02 BLOCKED because no runtime isolation attestation exists.",
+  "fingerprint": "475de8ea85aa72ef9f4dea291fd06202bb0bdec11d57f6386fe1ac3feb416f8f",
+  "status": "APPROVED",
+  "scope": "agentic-engineering",
+  "provenance": {
+    "source_id": "sf-kf-scenario-01",
+    "source_path": "scenario-source.md",
+    "source_sha256": "0591007ef806034d54b87da3bbf068c19fe47e1df3d74a6a2988aaf41b340979",
+    "start_line": 3,
+    "confidentiality": "ANONYMIZED"
+  },
+  "validation": {
+    "reviewer_hash": "3c08a1adc8ec481a316f492f3f465cdb367fecb3e1d24b73f06ec246f98d7422",
+    "timestamp": "2026-12-11T12:00:00+01:00",
+    "decision": "APPROVED"
+  }
+}

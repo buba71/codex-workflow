@@ -2,6 +2,10 @@
 
 Reusable, stack-neutral Codex workflow for new and existing software projects.
 
+La release de référence actuelle est v1.0.0. Le périmètre de travail v1.1.0
+inclut SF-01 à SF-04 et KM-01 à KM-03 ; la validation humaine G5 reste une
+décision de livraison distincte.
+
 It provides seven bounded agent profiles, dynamic activation, planning and handoffs, G0–G5 gates, human authorization rules, and conventions for PRDs, user stories, technical plans and ADRs. It does not prescribe a programming language, framework, database, CI provider or forge.
 
 `docs/pipelines.md` is the authoritative V1 reference and maintains exactly five
@@ -16,10 +20,17 @@ deliberately after reviewing the diff and recording compatibility.
 - `docs/codex-workflow.md` — complexity levels, activation rules, gates and handoffs.
 - `templates/AGENTS.project.md` — project-specific adapter template.
 - `docs/pipelines.md` — V1 production pipelines, activation and learning loop.
+- `CHANGELOG.md` — release history and v1.1.0 scope.
+- `docs/roadmap.md` — release readiness and deferred work.
 - `docs/knowledge-management.md` — isolated knowledge spaces, targeted retrieval and authorized capture.
 - `templates/task-metrics.md` — lightweight task measurement template.
 - `scripts/sf-preflight.sh` — deterministic, adapter-configured G0/G5 checks.
 - `tests/test-sf-preflight.sh` — conforming and non-conforming preflight scenarios.
+- `scripts/sf-agent-gate.sh` and `tests/test-sf-agent-gate.sh` — activation and G5 evidence validation.
+- `scripts/km03-capitalization.py` and `tests/test-km03-capitalization.sh` — local supervised knowledge candidates.
+- `scripts/runtime-contract.sh` and `tests/test-runtime-contract.sh` — runtime-neutral capability contract.
+- `scripts/runtime-attestation.sh` and `tests/test-runtime-attestation.sh` — external collection and isolation evidence.
+- `contracts/knowledge-loop-v1.md` and `scripts/knowledge-loop-check.sh` — deterministic integration contract for Wiki, routing, conditional Graphify, KM-03 and metrics.
 
 ## Install in a new project
 
@@ -45,4 +56,9 @@ Record the consumed source commit/tag in the project adapter or task metrics. Sy
 
 ## Scope
 
-This repository contains documentation and agent profiles only. It has no application code, dependency manifest, CI pipeline or deployment configuration. No commit, push, remote repository or project migration is implied by using it.
+This repository contains workflow documentation, agent profiles, deterministic
+validators, local evidence fixtures and their tests. It has no application code,
+dependency manifest, CI pipeline or deployment configuration. SF-04 is runtime-
+neutral and demonstrated with a generic isolated fixture; KM-02 is operational
+only when the selected runtime provides the attested OS boundary. No commit,
+push, deployment or release publication is implied.

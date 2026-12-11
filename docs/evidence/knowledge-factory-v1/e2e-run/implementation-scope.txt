@@ -1,0 +1,1 @@
+Fictional implementation scope: /tmp/sf-v1-e2e.m9WUUd/greeting.sh returns the knowledge-aware greeting required by test_greeting.sh. The fixture was implemented and tested without committing or publishing.

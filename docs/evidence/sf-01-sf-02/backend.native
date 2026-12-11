@@ -1,0 +1,8 @@
+source=native-delegation
+role=backend
+runtime_id=01a25cd5-ff1e-7171-99f5-f0a199d01e0c
+mission=implement and correct SF-01/SF-02 gate
+status=COMPLETED
+result=PASS
+task_id=sf-01-sf-02-agent-activation
+pipeline=feature-development

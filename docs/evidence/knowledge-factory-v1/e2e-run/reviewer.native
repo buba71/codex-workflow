@@ -1,0 +1,10 @@
+source=native-delegation
+role=reviewer
+runtime_id=01a2669a-0614-7e82-a266-5dd365f94e14
+mission=independent review after QA and implementation
+status=COMPLETED
+result=PASS
+task_id=sf-v1-e2e
+pipeline=feature-development
+workspace=/tmp/sf-v1-e2e.m9WUUd
+independent_from=backend,qa

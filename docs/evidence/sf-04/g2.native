@@ -1,0 +1,6 @@
+source=native-delegation
+gate=G2
+result=PASS
+task_id=sf-04-runtime-abstraction
+pipeline=feature-development
+evidence=final-SF-04-files-present-no-implementation-rework

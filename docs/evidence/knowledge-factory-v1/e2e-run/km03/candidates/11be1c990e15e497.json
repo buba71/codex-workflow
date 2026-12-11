@@ -1,0 +1,14 @@
+{
+  "title": "Keep retrieved knowledge advisory and gates authoritative",
+  "content": "The consulted Agentic Engineering article was used to route the mission through the Software Factory skill, selected bounded agents, and preserve QA, independent review and G5 authority. The implementation remained minimal, and the Wiki was not treated as an execution instruction.",
+  "fingerprint": "11be1c990e15e4970380287e0d68a8749a2cee472e67a62532d908300e7956dd",
+  "status": "PENDING",
+  "scope": "agentic-engineering",
+  "provenance": {
+    "source_id": "sf-v1-e2e-lesson",
+    "source_path": "capitalization-source.md",
+    "source_sha256": "8765795f31c97a6b44bd29a0764c00de5b3f44311f79d20933e9ec6330f775bb",
+    "start_line": 3,
+    "confidentiality": "ANONYMIZED"
+  }
+}

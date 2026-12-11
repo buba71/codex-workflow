@@ -1,0 +1,10 @@
+source=native-delegation
+gate=G3
+result=PASS
+task_id=sf-04-runtime-abstraction
+pipeline=feature-development
+runtime_id=01a26149-0917-7110-a87d-815159e34551
+runtime_kind=codex
+evidence=qa.postfix.native
+diff_identity=43b74e88bba07991ad91047fa7972cd5f9f2ec17fb47b9ca3fabc2cf06991868
+km_02=BLOCKED

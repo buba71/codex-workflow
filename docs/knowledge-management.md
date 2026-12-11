@@ -73,6 +73,48 @@ La distinction opérationnelle est la suivante : le skill `wiki-query` fournit l
 
 Sans wiki ou sans graphe exploitable, l’orchestrateur continue avec le dépôt, l’adaptateur projet, les documents approuvés, Git et les tests. Il note `Wiki unavailable` ou `Graphify unavailable` dans le handoff ou les métriques, ne bloque pas G0 et ne prétend pas avoir réalisé la consultation manquante. Les recherches locales et les preuves de test restent valides ; elles ne sont pas remplacées par une inférence de graphe.
 
+## KM-03 — capitalisation supervisée locale
+
+KM-03 fournit `scripts/km03-capitalization.py`, un outil local indépendant du
+runtime qui ne lance ni réseau, ni CLI Wiki, ni orchestrateur. Son manifeste
+TSV contient `source_id`, `path`, `scope`, `AUTHORIZED|DENIED`,
+`PUBLIC|ANONYMIZED` et `LOCAL_EXPORT`. `prepare` refuse toute source non
+explicitement autorisée ou non attestée localement, résout les chemins sous une
+`--source-root` et extrait les blocs Markdown `## Candidate:` avec provenance,
+hash et statut `PENDING`. Les données sensibles sont anonymisées avant
+déduplication.
+
+`validate --decision APPROVED` exige un reviewer, le scope et un timestamp ;
+`lint` vérifie les champs et l’absence de publication ; `checkpoint` exige que
+tous les candidats soient approuvés et scelle uniquement les hashes locaux.
+KM-03 ne publie rien et ne fournit pas d’ACL filesystem. KM-02 est opérationnel
+uniquement pour un runtime qui fournit l’attestation OS décrite ci-dessous ; le
+chemin natif `codex exec` documenté reste `BLOCKED` lorsqu’il n’hérite pas de cette
+politique.
+
+## Intégration vérifiable V1
+
+Le contrat [Knowledge Factory V1](../contracts/knowledge-loop-v1.md) et son contrôle
+déterministe `scripts/knowledge-loop-check.sh` relient ces règles à une preuve de
+mission : consultation avant G1, transmission et consommateurs, sélection du profil
+et du modèle/effort, décision Graphify, état KM-03 après validation et métriques.
+Le contrôle est local et sans écriture Wiki. La preuve fictive ciblée est conservée
+sous `docs/evidence/knowledge-factory-v1/scenario-01/`; elle démontre l’exploitation
+du contexte mais ne constitue pas une publication ni une preuve d’isolation KM-02.
+
+## KM-02 — isolation effective
+
+L’isolation n’est pas déduite des instructions LLM ni d’une déclaration d’adapter.
+Le contrat portable sépare `required_capabilities` (besoin d’inférence et d’outils)
+de `capabilities_attested` (contrôle effectivement appliqué au processus). Une
+exécution qui exige `filesystem_isolation` doit fournir les racines autorisées et
+refusées, une preuve d’infrastructure et une attestation collectée hors du processus
+Reviewer. Le test `tests/test-runtime-attestation.sh` démontre cette frontière avec
+un Reviewer générique lancé sous `bwrap` : les racines autorisées sont lisibles, la
+racine client et le répertoire de preuve ne le sont pas. Cette preuve ne transforme
+pas un `codex exec` non isolé en exécution sûre ; l’adapter doit bloquer si la
+capacité n’est pas attestée par le runtime choisi.
+
 ## Graphify
 
 Graphify est une capacité optionnelle de compréhension structurelle et d’impact du code. L’installation native expose notamment `update`, `query`, `path`, `explain`, `affected`, `god-nodes`, `cluster-only` et `check-update`. Le CLI est la surface supportée ; le périmètre et la commande effective sont définis par l’adaptateur du projet. Les sorties de Graphify restent dans le projet et ne sont pas une source d’autorité.

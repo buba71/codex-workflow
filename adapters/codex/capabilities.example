@@ -1,0 +1,13 @@
+contract_version=1
+kind=result
+task_id=example
+runtime_kind=codex-cli
+runtime_id=runtime-example
+status=BLOCKED
+capabilities=run_command,spawn_native_agent
+capabilities_attested=run_command,spawn_native_agent
+isolation_status=UNATTESTED
+isolation_evidence=km-02-real-subagent-test
+isolation_allowed_roots=none
+isolation_denied_roots=none
+evidence_source=adapter

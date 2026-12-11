@@ -1,0 +1,19 @@
+{
+  "title": "Duplicate technical lesson",
+  "content": "The fictional runtime gate requires evidence to be preserved before changing the fixture.",
+  "fingerprint": "ec6af0ca1a3f0e56c10b7abec777f6696b76b7cb74ed55b45cd29615ebb3f699",
+  "status": "APPROVED",
+  "scope": "engineering",
+  "provenance": {
+    "source_id": "technical",
+    "source_path": "sources/technical.md",
+    "source_sha256": "0640c1eb993a2cf0868f5358874e3d7468cd4dc6d0bcd79050b8ceebdc1c8488",
+    "start_line": 7,
+    "confidentiality": "ANONYMIZED"
+  },
+  "validation": {
+    "reviewer_hash": "574555b45fcb54126dba20b31c027aebcb31f72514bd75da68fab789b39050be",
+    "timestamp": "2026-12-10T21:58:29+01:00",
+    "decision": "APPROVED"
+  }
+}

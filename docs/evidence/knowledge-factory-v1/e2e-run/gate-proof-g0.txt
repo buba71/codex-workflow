@@ -1,0 +1,12 @@
+source=native-delegation
+gate=G0
+task_id=sf-v1-e2e
+pipeline=feature-development
+result=PASS
+root=/home/david/workspace/codex-workflow
+remote=https://github.com/buba71/codex-workflow.git
+branch=main
+upstream=origin/main
+worktree=dirty
+workspace=persistent
+knowledge_consultation=agentic-engineering before G1

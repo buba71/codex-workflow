@@ -1,0 +1,8 @@
+source=native-delegation
+role=planner
+runtime_id=01a25cdf-9f23-7af1-9268-71b286160e83
+mission=confirm G1 scope agents and risks
+status=COMPLETED
+result=PASS
+task_id=sf-01-sf-02-agent-activation
+pipeline=feature-development

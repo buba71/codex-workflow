@@ -1,0 +1,11 @@
+source=native-delegation
+gate=G0
+result=PASS
+task_id=sf-04-runtime-abstraction
+pipeline=feature-development
+evidence=sf-preflight-root-remote-branch-upstream-workspace
+root=/home/david/workspace/codex-workflow
+remote=https://github.com/buba71/codex-workflow.git
+branch=main
+upstream=origin/main
+workspace=persistent

@@ -1,0 +1,9 @@
+source=native-delegation
+role=backend
+runtime_id=01a26694-55e1-7003-ba86-78b02df417bf
+mission=implement the minimal fictional behavior
+status=COMPLETED
+result=PASS
+task_id=sf-v1-e2e
+pipeline=feature-development
+workspace=/tmp/sf-v1-e2e.m9WUUd

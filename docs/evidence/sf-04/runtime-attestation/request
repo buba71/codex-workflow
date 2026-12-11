@@ -1,0 +1,12 @@
+contract_version=1
+kind=request
+task_id=poc-attestation
+runtime_kind=fixture-a
+role=reviewer
+mission=review implementation and security scope
+workspace=/reviewer
+required_capabilities=run_command,filesystem_isolation
+knowledge_scope=task-scope
+isolation_policy=read-only-reviewer-workspace
+isolation_allowed_roots=/reviewer
+isolation_denied_roots=/evidence

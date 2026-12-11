@@ -1,0 +1,6 @@
+command=bash tests/test-sf-preflight.sh
+scenario=Factory preflight invoked against a distinct project repository
+expected=reject with "FAIL: factory preflight cannot validate project target"
+observed=PASS: SF-03 preflight scenarios
+result=PASS
+historical_evidence=preserved

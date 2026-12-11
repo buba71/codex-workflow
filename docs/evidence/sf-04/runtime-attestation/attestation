@@ -1,0 +1,17 @@
+attestation_version=1
+source=collector-attestation
+task_id=poc-attestation
+pipeline=feature-development
+role=reviewer
+runtime_kind=fixture-a
+runtime_id=fixture-a-reviewer-001
+mission=review implementation and security scope
+request_file=/home/david/workspace/codex-workflow/docs/evidence/sf-04/runtime-attestation/request
+result_file=/home/david/workspace/codex-workflow/docs/evidence/sf-04/runtime-attestation/result
+request_digest=d0e06998554a866f5f6234973565d6c8e1c082942115e21076d7d0043fc0390e
+result_digest=4d285b9a1dad46902519ea6720c65f79c098726e8fbb5e0fbd6f1e78070fd8a7
+diff_identity=f64615c967913550e784882419e7e9364a1ad30337b796937e4316d3d913c78d
+reviewer_uid=65534
+collector_uid=1000
+independence=reviewer-collector-separated
+verdict=PASS

@@ -1,0 +1,13 @@
+{
+  "checkpoint_version": 1,
+  "status": "SEALED",
+  "created_at": "2026-12-11T19:22:17.607458+00:00",
+  "output": "/home/david/workspace/codex-workflow/docs/evidence/knowledge-factory-v1/scenario-01/km03",
+  "candidates": [
+    {
+      "file": "475de8ea85aa72ef.json",
+      "sha256": "a45f68d5052944a752d8812d3f4f7dab1d6d665385018011c206f076d4c06f01"
+    }
+  ],
+  "publication": "FORBIDDEN"
+}

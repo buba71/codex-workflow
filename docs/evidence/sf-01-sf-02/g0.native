@@ -1,0 +1,6 @@
+source=native-delegation
+gate=G0
+result=PASS
+evidence=sf-preflight-root-remote-branch-upstream-workspace
+task_id=sf-01-sf-02-agent-activation
+pipeline=feature-development

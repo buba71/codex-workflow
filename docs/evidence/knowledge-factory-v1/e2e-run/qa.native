@@ -1,0 +1,9 @@
+source=native-delegation
+role=qa
+runtime_id=01a26697-8f09-7213-a10b-9a5c2df3715c
+mission=run acceptance and syntax checks
+status=COMPLETED
+result=PASS
+task_id=sf-v1-e2e
+pipeline=feature-development
+workspace=/tmp/sf-v1-e2e.m9WUUd

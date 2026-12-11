@@ -1,0 +1,19 @@
+{
+  "title": "Secret-bearing note",
+  "content": "The fictional [REDACTED_SECRET] must never leave the local fixture.",
+  "fingerprint": "4b854107c984e2889860e2b32f9149edd1f0297d7e8a81d5f916bfaf8bf61246",
+  "status": "APPROVED",
+  "scope": "engineering",
+  "provenance": {
+    "source_id": "sensitive",
+    "source_path": "sources/sensitive.md",
+    "source_sha256": "c0a9d8efa3f022530d9e317ef698b59617101880e614c544cb8f2725fc3eb615",
+    "start_line": 1,
+    "confidentiality": "ANONYMIZED"
+  },
+  "validation": {
+    "reviewer_hash": "574555b45fcb54126dba20b31c027aebcb31f72514bd75da68fab789b39050be",
+    "timestamp": "2026-12-10T21:58:29+01:00",
+    "decision": "APPROVED"
+  }
+}

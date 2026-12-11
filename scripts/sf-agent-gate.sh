@@ -56,7 +56,7 @@ repo_root="$(resolve_existing_path "$repo_root")" || blocked 'Git root cannot be
 expected_root="$(resolve_existing_path "$repo")" || blocked 'configured repository path cannot be resolved'
 [ "$repo_root" = "$expected_root" ] || blocked "unexpected Git root: expected $expected_root, got $repo_root"
 
-preflight_output="$({ "$SCRIPT_DIR/sf-preflight.sh" g0 --repo "$repo" --remote "$remote" --branch "$branch" --upstream "$upstream" --workspace "$workspace"; } 2>&1)" || blocked "SF-03 preflight failed: $preflight_output"
+preflight_output="$({ "$SCRIPT_DIR/sf-preflight.sh" g0 --repo "$repo" --remote "$remote" --branch "$branch" --upstream "$upstream" --workspace "$workspace" --subject project; } 2>&1)" || blocked "SF-03 preflight failed: $preflight_output"
 for deliverable in "${deliverables[@]}"; do
   "$SCRIPT_DIR/sf-preflight.sh" g5 --repo "$repo" --remote "$remote" --branch "$branch" --upstream "$upstream" --workspace "$workspace" --deliverable "$deliverable" >/dev/null 2>&1 || blocked "SF-03 deliverable check failed: $deliverable"
 done
@@ -167,15 +167,25 @@ for role in "${g1_roles[@]}"; do
   [ "${activation_status[$role]}" = COMPLETED ] || blocked "agent execution is not completed: $role"
   [ "${activation_result[$role]}" = PASS ] || blocked "agent result is not PASS: $role"
   evidence="${activation_evidence[$role]}"
-  [ -s "$evidence" ] || blocked "native delegation evidence is missing: $role"
-  grep -Fqx 'source=native-delegation' "$evidence" || blocked "native delegation source is missing: $role"
-  grep -Fqx "role=$role" "$evidence" || blocked "native evidence role mismatch: $role"
-  grep -Fqx "runtime_id=${activation_runtime[$role]}" "$evidence" || blocked "native evidence identity mismatch: $role"
-  grep -Fqx "mission=${activation_mission[$role]}" "$evidence" || blocked "native evidence mission mismatch: $role"
-  grep -Fqx "status=${activation_status[$role]}" "$evidence" || blocked "native evidence status mismatch: $role"
-  grep -Fqx 'result=PASS' "$evidence" || blocked "native evidence result is not PASS: $role"
-  grep -Fqx "task_id=${value[task_id]}" "$evidence" || blocked "native evidence task mismatch: $role"
-  grep -Fqx "pipeline=${value[pipeline]}" "$evidence" || blocked "native evidence pipeline mismatch: $role"
+  [ -s "$evidence" ] || blocked "execution evidence is missing: $role"
+  if grep -Fqx 'source=native-delegation' "$evidence"; then
+    grep -Fqx "role=$role" "$evidence" || blocked "native evidence role mismatch: $role"
+    grep -Fqx "runtime_id=${activation_runtime[$role]}" "$evidence" || blocked "native evidence identity mismatch: $role"
+    grep -Fqx "mission=${activation_mission[$role]}" "$evidence" || blocked "native evidence mission mismatch: $role"
+    grep -Fqx "status=${activation_status[$role]}" "$evidence" || blocked "native evidence status mismatch: $role"
+    grep -Fqx 'result=PASS' "$evidence" || blocked "native evidence result is not PASS: $role"
+    grep -Fqx "task_id=${value[task_id]}" "$evidence" || blocked "native evidence task mismatch: $role"
+    grep -Fqx "pipeline=${value[pipeline]}" "$evidence" || blocked "native evidence pipeline mismatch: $role"
+  elif [ "$role" = reviewer ] && grep -Fqx 'source=collector-attestation' "$evidence"; then
+    "$SCRIPT_DIR/runtime-attestation.sh" verify "$evidence" --expected-diff "${value[g4_fingerprint]}" >/dev/null \
+      || blocked 'collector attestation is invalid: reviewer'
+    grep -Fqx "task_id=${value[task_id]}" "$evidence" || blocked 'collector attestation task mismatch: reviewer'
+    grep -Fqx "pipeline=${value[pipeline]}" "$evidence" || blocked 'collector attestation pipeline mismatch: reviewer'
+    grep -Fqx "runtime_id=${activation_runtime[$role]}" "$evidence" || blocked 'collector attestation identity mismatch: reviewer'
+    grep -Fqx "mission=${activation_mission[$role]}" "$evidence" || blocked 'collector attestation mission mismatch: reviewer'
+  else
+    blocked "unsupported execution evidence source: $role"
+  fi
 done
 
 for role in "${!activation_runtime[@]}"; do
@@ -194,11 +204,29 @@ for gate in g0 g1 g2 g3 g4; do
   proof="${value[gate_evidence_${gate}]:-}"
   [ -s "$proof" ] || blocked "gate evidence is missing: $gate"
   expected_gate="$(printf '%s' "$gate" | tr '[:lower:]' '[:upper:]')"
-  grep -Fqx 'source=native-delegation' "$proof" || blocked "gate evidence source is invalid: $gate"
+  if grep -Fqx 'source=native-delegation' "$proof"; then
+    :
+  elif [ "$gate" = g4 ] && grep -Fqx 'source=collector-attestation' "$proof"; then
+    attestation_file="$(awk -F= '$1 == "attestation_file" { print substr($0, index($0, "=") + 1); exit }' "$proof")"
+    [ -n "$attestation_file" ] || blocked 'G4 collector attestation file is missing'
+    "$SCRIPT_DIR/runtime-attestation.sh" verify "$attestation_file" --expected-diff "${value[g4_fingerprint]}" >/dev/null \
+      || blocked 'G4 collector attestation is invalid'
+  else
+    blocked "gate evidence source is invalid: $gate"
+  fi
   grep -Fqx "gate=$expected_gate" "$proof" || blocked "gate evidence is misbound: $gate"
   grep -Fqx "task_id=${value[task_id]}" "$proof" || blocked "gate evidence task mismatch: $gate"
   grep -Fqx "pipeline=${value[pipeline]}" "$proof" || blocked "gate evidence pipeline mismatch: $gate"
+  grep -Fqx 'subject=project' "$proof" || blocked "gate evidence subject mismatch: $gate"
+  grep -Fqx "repo_root=$repo_root" "$proof" || blocked "gate evidence repository mismatch: $gate"
+  grep -Fqx "remote=$remote" "$proof" || blocked "gate evidence remote mismatch: $gate"
+  grep -Fqx "branch=$branch" "$proof" || blocked "gate evidence branch mismatch: $gate"
+  grep -Fqx "upstream=$upstream" "$proof" || blocked "gate evidence upstream mismatch: $gate"
+  grep -Fqx "workspace=$repo_root" "$proof" || blocked "gate evidence workspace mismatch: $gate"
   grep -Fqx 'result=PASS' "$proof" || blocked "gate evidence result is not PASS: $gate"
+  if [ "$gate" = g4 ]; then
+    grep -Fqx "diff_identity=${value[g4_fingerprint]}" "$proof" || blocked 'G4 evidence diff fingerprint mismatch'
+  fi
 done
 
 case "${value[g3_initial_status]}:${value[g3_final_status]}" in
@@ -251,8 +279,8 @@ esac
 
 printf '%s\n' "$preflight_output"
 printf '%s\n' 'manifest=conformant'
-printf '%s\n' 'execution_evidence=native-delegation-artifacts-present'
-printf '%s\n' 'technical_guarantee=Git-scope-and-field-consistency'
+printf '%s\n' 'execution_evidence=native-or-collector-attestation-artifacts-present'
+printf '%s\n' 'technical_guarantee=Git-scope-field-and-collector-attestation-consistency'
 printf '%s\n' "content_fingerprint=$current_fingerprint"
 printf '%s\n' 'index_control=unmerged-entry-check-separate-from-content-fingerprint'
 printf '%s\n' 'limitation=runtime-authenticity-is-not-cryptographically-verifiable-by-this-repository'

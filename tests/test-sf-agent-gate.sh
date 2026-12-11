@@ -88,6 +88,12 @@ gate=$(printf '%s' "$gate" | tr '[:lower:]' '[:upper:]')
 task_id=sf-test
 pipeline=feature-development
 result=PASS
+subject=project
+repo_root=$TMP/repo
+remote=https://example.invalid/factory.git
+branch=main
+upstream=origin/main
+workspace=$TMP/repo
 EOF
   done
   cat >> "$TMP/repo/gate-proof-g3.txt" <<'EOF'

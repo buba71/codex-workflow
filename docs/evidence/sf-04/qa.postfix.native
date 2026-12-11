@@ -1,0 +1,16 @@
+source=native-delegation
+role=qa
+runtime_id=01a26149-0917-7110-a87d-815159e34551
+runtime_kind=codex
+mission=targeted post-correction validation of final SF-04 diff
+status=COMPLETED
+result=PASS
+task_id=sf-04-runtime-abstraction
+pipeline=feature-development
+workspace=/home/david/workspace/codex-workflow
+repo_root=/home/david/workspace/codex-workflow
+tests=runtime-contract:PASS,sf-preflight:PASS,sf-agent-gate:PASS
+shell_syntax=PASS
+core_codex_reference=ASSERTION_ONLY_NOT_DEPENDENCY
+km_02=BLOCKED
+limitation=worktree contained pre-existing modifications and untracked SF-04 files; no files were changed by QA

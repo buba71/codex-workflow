@@ -1,0 +1,8 @@
+source=native-delegation
+role=qa
+runtime_id=01a25cde-252d-7471-8da5-ee95b8cf8764
+mission=revalidate tests and G3 evidence
+status=COMPLETED
+result=PASS
+task_id=sf-01-sf-02-agent-activation
+pipeline=feature-development

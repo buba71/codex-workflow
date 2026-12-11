@@ -1,0 +1,8 @@
+# role|obligations|write_scope|forbidden
+product-analyst|clarify goals scope actors and acceptance criteria|assigned functional documentation|architecture implementation tests configuration external systems
+planner|define requirements dependencies ownership plan and validation|assigned plan artifact|application code tests configuration branches external systems
+software-architect|define boundaries contracts options risks and proposed ADRs|assigned architecture documentation|application code tests migrations infrastructure accepted decisions
+backend|implement assigned server surface and related tests|assigned implementation and in-scope tests|unassigned surfaces contracts without coordination Git publication dependencies
+frontend|implement assigned presentation surface and related tests|assigned implementation and in-scope tests|unassigned surfaces contracts without coordination Git publication dependencies
+qa|run acceptance regression and CI checks; record evidence|assigned fixtures tests or QA configuration|application implementation unsafe operations Git state external writes
+reviewer|independently review correctness security regression and coverage|none|implementation tests configuration dependencies Git state external resources

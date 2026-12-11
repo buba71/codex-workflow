@@ -43,7 +43,7 @@ non-blocking by principle when compatible.
 For SF-01/SF-02, the orchestrator initializes the required-agent list at G0 and confirms
 it at G1. Additions are versioned, justified and traced; removing an obligation requires
 requalification and human validation, with no retroactive rewrite. A native delegation
-evidence artifact is mandatory for each required agent. The deterministic validator
+or validated collector-attestation artifact is mandatory for each required agent. The deterministic validator
 checks manifest consistency, scope identity, Reviewer separation and G4 freshness; it
 cannot authenticate an external runtime, so manifest conformity is never equivalent to
 proof of execution. See [the manifest contract](plans/sf-01-sf-02/manifest-contract.md).
@@ -97,12 +97,25 @@ verify relevant CI, and record remaining risks.
 
 Before G5 can pass, the adapter's deterministic preflight must verify the effective existence of every configured deliverable in its permanent destination. After human validation at G5, the orchestrator may prepare a knowledge-capture candidate containing provenance, scope, anonymization and deduplication checks. Writing to a project or transversal wiki remains separately authorized. If the wiki is unavailable, continue from local sources and record degraded mode.
 
-The SF-01/SF-02 validator must also pass before G5: missing native delegation, an
-orchestrator substitution, Reviewer overlap with implementation/QA, absent gate proof,
-or a changed in-scope diff after G4 yields `BLOCKED` and never emits `PASS: g5-technical`.
+The SF-01/SF-02 validator must also pass before G5: missing native delegation or
+valid collector attestation, an orchestrator substitution, Reviewer overlap with
+implementation/QA, absent gate proof, or a changed in-scope diff after G4 yields
+`BLOCKED` and never emits `PASS: g5-technical`. Collector attestations are accepted
+only for an isolated Reviewer and are checked by `scripts/runtime-attestation.sh`.
 The validator emits `PASS: g5-technical` before human acceptance; only
 `human_validation=APPROVED` permits `PASS: g5-final`. A G3 `BLOCKED` to `PASS` transition
 retains its initial status and explicit transition evidence; it is not retroactive.
+
+## Runtime abstraction
+
+The Factory Core consumes the runtime-neutral records defined in
+`contracts/runtime-contract.md` and validates them with
+`scripts/runtime-contract.sh`. Runtime adapters translate native delegation,
+workspace, approval and isolation mechanisms into those records. A declared
+capability is not an attestation: mandatory capabilities must be present in both
+`capabilities` and `capabilities_attested`, and filesystem isolation additionally
+requires infrastructure evidence. Codex-specific mapping remains under
+`adapters/codex/`; historical SF-01/SF-02 evidence stays valid.
 
 ## Product and architecture artifacts
 

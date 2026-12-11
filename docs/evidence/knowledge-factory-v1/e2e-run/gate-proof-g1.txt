@@ -1,0 +1,6 @@
+source=native-delegation
+gate=G1
+task_id=sf-v1-e2e
+pipeline=feature-development
+result=PASS
+knowledge_used=read-only Wiki guidance constrained routing and preserved gate authority

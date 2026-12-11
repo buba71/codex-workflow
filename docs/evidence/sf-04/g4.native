@@ -1,0 +1,10 @@
+source=native-delegation
+gate=G4
+result=BLOCKED
+task_id=sf-04-runtime-abstraction
+pipeline=feature-development
+runtime_id=UNAVAILABLE
+evidence=reviewer.native
+diff_identity=6a31023208d86a878bce746e357a3d133a243fc84fb831996c7dbb32c1183ebf
+findings=P1: result.task_id/runtime_kind not linked to request; P2: Core test contains Codex identifier
+independence=UNVERIFIABLE

@@ -1,0 +1,21 @@
+{
+  "checkpoint_version": 1,
+  "status": "SEALED",
+  "created_at": "2026-12-10T20:58:29.891480+00:00",
+  "output": "/tmp/pilot-01-km03/out",
+  "candidates": [
+    {
+      "file": "2c4b11d3fe1c93d1.json",
+      "sha256": "014543590ce21d7a0b048922f90c6cc503ba4cfe2c784328e4b698886ad30b38"
+    },
+    {
+      "file": "4b854107c984e288.json",
+      "sha256": "3a28d1c0d464e3b75107f513cbea65992e36f85836719384b132f0623212f2de"
+    },
+    {
+      "file": "ec6af0ca1a3f0e56.json",
+      "sha256": "1993a17cda041779c8d2ca83eea6c71d5f5464c0c8321ddc758b47e84517973f"
+    }
+  ],
+  "publication": "FORBIDDEN"
+}

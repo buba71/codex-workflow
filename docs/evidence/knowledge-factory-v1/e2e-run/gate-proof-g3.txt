@@ -1,0 +1,7 @@
+source=native-delegation
+gate=G3
+task_id=sf-v1-e2e
+pipeline=feature-development
+result=PASS
+qa_owner=qa
+tests=./test_greeting.sh;bash -n greeting.sh test_greeting.sh

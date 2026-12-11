@@ -1,0 +1,33 @@
+task_id=knowledge-factory-v1-learning-loop-closure
+workspace=/home/david/workspace/codex-workflow
+checkpoint=docs/evidence/km-03/pilot-01/checkpoint.json
+checkpoint_status=SEALED
+candidate_hashes=verified-against-checkpoint
+wiki_test=docs/evidence/knowledge-factory-v1/pilot-01-wiki-test
+real_wiki_publication=NO
+api_spend=NO
+km02=BLOCKED
+
+promotion_command=python3 scripts/km03-capitalization.py promote --checkpoint docs/evidence/km-03/pilot-01/checkpoint.json --candidates docs/evidence/km-03/pilot-01 --wiki docs/evidence/knowledge-factory-v1/pilot-01-wiki-test
+promotion_result=PASS promoted=3 deduplicated=0
+provenance_result=PASS checkpoint/candidate/source/source-hash/fingerprint retained
+deduplication_result=PASS targeted test seeded an existing fingerprint and observed DEDUPLICATED
+
+query_command=python3 scripts/km03-capitalization.py query --wiki docs/evidence/knowledge-factory-v1/pilot-01-wiki-test --query 'preserve evidence'
+query_result=PASS two articles returned with source_path provenance
+mission_consumer=qa
+mission_evidence=docs/evidence/knowledge-factory-v1/pilot-01-wiki-mission.txt
+
+targeted_test=bash tests/test-km03-wiki-integration.sh
+targeted_test_result=PASS
+wiki_lint=/home/david/.codex/plugins/cache/llm-wiki/wiki/1.0.0/bin/llm-wiki lint docs/evidence/knowledge-factory-v1/pilot-01-wiki-test --fail-on critical
+wiki_lint_result=PASS critical=0 warning=0 suggestion=0 info=3
+
+historical_evidence=preserved
+gates_modified=NO
+new_pipeline=NO
+commit_created=NO
+push_performed=NO
+
+limitations=Deduplication is exact fingerprint matching, not semantic equivalence; articles remain advisory and require human verification before treating them as authoritative.
+verdict=PASS-MINIMAL-LOCAL-LEARNING-LOOP
