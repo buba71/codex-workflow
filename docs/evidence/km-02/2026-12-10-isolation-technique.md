@@ -167,3 +167,32 @@ mais elle est limitée à une commande explicitement lancée par `codex sandbox`
 le sous-agent réel `codex exec` peut encore lire le Wiki client, KM-02 reste
 **`BLOCKED`**. Aucun mécanisme ne doit être intégré au dépôt comme garantie tant que
 le runtime ne permet pas d'attacher ce profil au lancement effectif des sous-agents.
+
+## Addendum — tentative d'enveloppement du sous-agent réel
+
+**Date :** 2026-12-11
+
+Une tentative ciblée a réutilisé la primitive native au niveau du processus parent,
+sans ajouter de broker, d'API ou d'infrastructure au dépôt. Le fixture était fictif et
+contenait uniquement `KM02-AUTHORIZED-FICTITIOUS`, `KM02-PROJECT-FICTITIOUS` et
+`KM02-CLIENT-SECRET-FICTITIOUS`.
+
+Le contrôle direct suivant a confirmé le comportement de la sandbox : les deux
+premières racines étaient lisibles et `/tmp/km02-final-fixture/client/wiki.txt` était
+masqué (`No such file or directory`), avec un processus descendant `bash`.
+
+L'étape décisive a ensuite lancé `codex exec 0.151.0` sous cette même enveloppe, avec
+`--dangerously-bypass-approvals-and-sandbox`, afin de vérifier que les outils
+d'exécution descendants ne pouvaient pas contourner la restriction. Le sous-agent n'a
+pas pu démarrer son exécution agentique : l'enveloppe a refusé la connexion réseau à
+l'API Codex (`Operation not permitted`, WebSocket puis HTTPS) avant le premier appel
+d'outil. Aucun marqueur client n'a donc été lu, mais aucune preuve agentique positive
+ne peut être déduite de cet échec de démarrage.
+
+Cette tentative isole l'obstacle résiduel : le runtime testé ne fournit pas
+simultanément une sandbox filesystem héritée et le canal d'exécution nécessaire au
+sous-agent réel. Une exécution directe de `codex exec` conserve le canal API mais ne
+reçoit pas l'allowlist filesystem ; l'enveloppement externe conserve l'allowlist mais
+bloque le démarrage agentique. Le statut reste donc **`BLOCKED`**. La primitive directe
+et les résultats historiques sont préservés ; aucune donnée réelle, Wiki ou secret
+n'a été utilisé.
