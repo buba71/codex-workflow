@@ -23,18 +23,18 @@ forbidden when any required gate is not `PASS`.
 
 ## Knowledge policy
 
-- Knowledge retrieval is optional and is coordinated by the session orchestrator, which temporarily acts as Knowledge Curator; it does not add an eighth agent.
+- At G0, the session orchestrator performs one targeted, allowlisted knowledge lookup and records `CONSULTED`, `NO_MATCH` or `UNAVAILABLE`; the latter two are truthful outcomes, not successful consultation. The orchestrator temporarily acts as Knowledge Curator; this does not add an eighth agent.
 - Prefer project sources, approved documentation, code and test evidence over generated memory.
 - Keep project knowledge isolated from Engineering and Agentic Engineering knowledge. Never transfer secrets, personal data or client information to a transversal wiki.
-- Consult knowledge selectively at G0 and transmit only the relevant, sourced context, targeting approximately 1,000 tokens per task.
-- Propose capture only after G3/G4 evidence and explicit human validation at G5. Check provenance, confidentiality, anonymization and duplication before writing.
+- Transmit the relevant sourced context (target approximately 1,000 tokens) or the recorded no-match/unavailable result to every activated agent; record each role’s receipt, use or non-relevance, and contribution decision.
+- After G3/G4 evidence, each activated agent records a reusable candidate or a justified absence. Qualify, anonymize and deduplicate candidates; promotion requires G5 human validation and separate write authorization.
 - If Graphify or LLM Wiki is unavailable, continue with local sources and record the degraded mode; do not invent a successful consultation.
 
 ## codex-workflow consumer profile
 
 For this repository, the local Project Adapter allows only the transversal topics `engineering` and `agentic-engineering`. The hub is resolved from the user-local LLM Wiki configuration; its personal filesystem path is never versioned here.
 
-- Read access: orchestrator only, conditionally at G0, targeted to approximately 1,000 tokens and sourced.
+- Read access: orchestrator only at G0, targeted to approximately 1,000 tokens and sourced; only allowlisted transversal topics are queried.
 - Write access: no normal task writes; the orchestrator may prepare or publish a candidate only after G3/G4 evidence and explicit human validation at G5.
 - Denied by default: `agent-memory`, project-private topics and every unlisted topic.
 - If the Wiki is unavailable or the topic is not allowed, continue from repository sources and record degraded mode.

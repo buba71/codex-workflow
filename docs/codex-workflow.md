@@ -27,7 +27,7 @@ Use the minimum capability that covers the work:
 
 Sequence agents by default. Parallel execution or worktrees require explicit human approval and genuinely independent scopes. Do not activate an agent for a redundant status report.
 
-The session orchestrator owns the optional knowledge loop as Knowledge Curator. At G0 it may make one targeted Graphify or LLM Wiki consultation when local sources do not answer the question or when structural impact navigation is useful, then transmit only relevant, sourced context with a target of approximately 1,000 tokens. Agents do not repeat the same consultation. Graphify is never an execution authority: agents verify its result in the source files, approved documentation, contracts and tests. If the graph is absent, stale or unavailable, record degraded mode and continue with local evidence.
+The session orchestrator owns the knowledge loop as Knowledge Curator; it does not add an eighth agent. At G0 it records one targeted lookup against the project’s allowlisted knowledge topics as `CONSULTED`, `NO_MATCH` or `UNAVAILABLE`. It transmits only relevant sourced context (target approximately 1,000 tokens), or the truthful no-match/unavailable result, to each activated agent. Each role records receipt, use or non-relevance, and whether it produced a candidate or has no reusable knowledge to contribute. Agents do not repeat the same lookup. Graphify is never an execution authority: agents verify its result in source files, approved documentation, contracts and tests. If a source is absent, stale or unavailable, record degraded mode and continue with local evidence; never record a successful consultation that did not happen.
 
 Product Analyst precedes Planner when product clarification is needed. Software Architect may precede Planner for recovery or architecture analysis. A simple correction does not activate either systematically.
 
@@ -95,7 +95,7 @@ commit, push, pull/merge request, merge or deployment requires explicit authoriz
 When authorized, check the diff and staged files, state scope/validation/limitations,
 verify relevant CI, and record remaining risks.
 
-Before G5 can pass, the adapter's deterministic preflight must verify the effective existence of every configured deliverable in its permanent destination. After human validation at G5, the orchestrator may prepare a knowledge-capture candidate containing provenance, scope, anonymization and deduplication checks. Writing to a project or transversal wiki remains separately authorized. If the wiki is unavailable, continue from local sources and record degraded mode.
+Before G5 can pass, the adapter's deterministic preflight must verify the effective existence of every configured deliverable in its permanent destination. After G3/G4 evidence, the orchestrator may prepare a knowledge-capture candidate containing provenance, scope, anonymization and deduplication checks. A sealed candidate remains local. Promotion to a project or transversal Wiki requires final human validation at G5 and separate, scoped write authorization; neither candidate preparation nor checkpoint sealing implies publication. If the Wiki is unavailable, continue from local sources and record the degraded outcome.
 
 The SF-01/SF-02 validator must also pass before G5: missing native delegation or
 valid collector attestation, an orchestrator substitution, Reviewer overlap with

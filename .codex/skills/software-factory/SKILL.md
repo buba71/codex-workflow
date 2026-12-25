@@ -25,6 +25,20 @@ selected pipeline.
 
 Record G0 as `PASS`, `FAIL`, `BLOCKED`, `NOT_RUN` or justified `NOT_APPLICABLE`. Never infer a gate result from instructions or intent.
 
+At G0, the Knowledge Curator makes one targeted lookup against the project's
+allowlisted knowledge topics and records `CONSULTED`, `NO_MATCH` or
+`UNAVAILABLE`. For software engineering, architecture, quality or reusable
+engineering-process work, consult the allowlisted `engineering` topic once
+before G1. Transmit sourced relevant context or the truthful no-match/unavailable
+outcome to each activated agent, and retain a receipt and contribution decision
+for every role. A no-match or unavailable outcome is traceable degraded evidence,
+not a successful consultation; neither removes the consultation decision from
+the Knowledge Loop. Knowledge policy is not filesystem
+isolation. KM-02 remains technically `BLOCKED`, but does not block by default.
+If the mission or runtime request explicitly requires `filesystem_isolation`,
+an unattested runtime remains blocked. No separate project risk acceptance is
+required for missions that do not require that capability.
+
 ## 3. Route and delegate
 
 - Select only the minimum useful capabilities from the pipeline catalogue and agent profiles.
@@ -44,7 +58,7 @@ Follow the existing procedures in [`docs/codex-workflow.md`](../../../docs/codex
 - G4 is an independent review of the actual diff when required by risk or pipeline.
 - G5 requires every required preceding gate to be `PASS`, requires the adapter's deterministic preflight to confirm every configured permanent deliverable exists, and requires human acceptance before delivery, publication or knowledge capture.
 
-Use `N/A` only for unavailable metric measurements, with a reason. Use `NOT_APPLICABLE` only for gates that genuinely do not apply, with a reason. Do not commit, push, publish or deploy without explicit authorization.
+Use `N/A` only for unavailable metric measurements, with a reason. Use `NOT_APPLICABLE` only for gates that genuinely do not apply, with a reason. A candidate or sealed checkpoint never implies publication: promotion requires final G5 human validation and separate write authorization. Do not commit, push, publish or deploy without explicit authorization.
 
 ## 5. Handoff
 

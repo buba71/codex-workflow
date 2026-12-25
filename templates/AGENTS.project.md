@@ -43,6 +43,9 @@ Complete this file in the consuming project. It supplements the universal `AGENT
 - Wiki read permission: orchestrator only, targeted at G0, approximately 1,000 tokens maximum
 - Wiki write permission: orchestrator after G5 human validation only
 - Knowledge authorization limitation: workflow policy only; do not claim technical ACL enforcement
+- Filesystem isolation contractually required for these missions: `true|false` (define scope)
+- KM-02 technical status: `BLOCKED` until effective filesystem isolation is independently attested
+- KM-02 applicability: non-blocking by default; missions explicitly requiring `filesystem_isolation` remain blocked without attestation
 
 ## Development conventions
 

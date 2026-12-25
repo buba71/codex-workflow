@@ -11,13 +11,17 @@
   le contrat runtime-neutre et la preuve générique sont testés dans
   `contracts/`, `scripts/runtime-contract.sh` et `tests/test-runtime-attestation.sh`.
 - KM-02 : `BLOCKED` pour les sous-agents natifs non attestés ; la preuve historique
-  et l’addendum sont conservés dans `docs/evidence/km-02/`.
+  et l’addendum sont conservés dans `docs/evidence/km-02/`. L’applicabilité est
+  désormais déclarée par mission : `REQUIRED` reste bloquant sans attestation;
+  l’omission ou `NOT_REQUIRED` n’exige aucune acceptation préalable. Cette
+  applicabilité ne change jamais le statut technique.
 
 ## Avant publication
 
 1. Revue humaine de la diff et des preuves accumulées.
-2. Vérification que le périmètre final exclut SF-04 et KM-02 ; leurs gates restent
-   inchangés et bloqués, sans contournement.
+2. Vérifier SF-04 reste `BLOCKED` et KM-02 reste techniquement `BLOCKED`; les
+   missions exigeant explicitement l’isolation restent bloquées sans attestation;
+   les autres ne sont pas bloquées par KM-02. Aucun `PASS` technique KM-02.
 3. Vérification finale du périmètre, puis autorisation séparée du commit, du tag
    et du push.
 

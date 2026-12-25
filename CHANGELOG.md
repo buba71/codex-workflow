@@ -14,13 +14,21 @@ Elle n'est ni taguée ni publiée : G5 reste soumis à validation humaine.
 - SF-01/SF-02 : manifeste d'activation, preuves natives et contrôle des gates
   G0–G5, avec revue indépendante obligatoire lorsque requise.
 - KM-03 : préparation locale de candidats, provenance, anonymisation,
-  déduplication déterministe, validation humaine, lint et checkpoint scellé.
+  déduplication déterministe, validation humaine, lint, checkpoint scellé et
+  promotion contrôlée par preuve G5 et autorisation d’écriture distincte.
+- Knowledge Loop : consultation tracée à G0 (`CONSULTED`, `NO_MATCH` ou
+  `UNAVAILABLE`), reçus et décisions de contribution par agent activé, et
+  validation du cycle dans les gates existants.
+- Applicabilité KM-02 par mission : l’isolation reste techniquement `BLOCKED`;
+  elle est non bloquante par défaut et ne requiert aucune acceptation préalable.
+  Une mission exigeant explicitement `filesystem_isolation` reste bloquée sans
+  attestation effective.
 - Preuves durables de PILOT-01 sous `docs/evidence/km-03/`.
 
-Le périmètre de la release n’inclut pas SF-04 ni KM-02. Leurs travaux
-expérimentaux et leurs résultats sont préservés dans `docs/evidence/sf-04/` et
-`docs/evidence/km-02/`; ils ne sont pas nécessaires aux capacités validées de
-v1.1.0.
+KM-02 n’est pas résolu techniquement et aucun résultat de ces changements ne
+constitue une preuve d’isolation filesystem. SF-04 reste hors périmètre; ses
+travaux expérimentaux et les preuves KM-02 historiques sont préservés dans
+`docs/evidence/sf-04/` et `docs/evidence/km-02/`.
 
 ### Compatibilité
 
@@ -31,7 +39,8 @@ v1.1.0.
 
 ### Limites et gates
 
-- SF-04 et KM-02 restent `BLOCKED` et sont hors du périmètre v1.1.0.
+- SF-04 reste `BLOCKED`. KM-02 reste techniquement `BLOCKED`; seules les missions
+  exigeant explicitement l’isolation sont bloquées sans attestation.
 - La déduplication KM-03 n'est pas sémantique.
 
 ## [1.0.0] — 2026-12-09

@@ -148,6 +148,9 @@ write_manifest
 
 expect_pass "$GATE" g5 --repo "$TMP/repo" --remote https://example.invalid/factory.git --branch main --upstream origin/main --workspace persistent --manifest "$TMP/repo/manifest.txt" --deliverable deliverable.md --scope-path implementation.txt
 
+sed 's/^manifest_version=1$/manifest_version=2/' "$TMP/repo/manifest.txt" > "$TMP/repo/manifest.v2-missing-knowledge.txt"
+expect_blocked_reason 'manifest v2 requires a Knowledge Loop manifest' "$GATE" g5 --repo "$TMP/repo" --remote https://example.invalid/factory.git --branch main --upstream origin/main --workspace persistent --manifest "$TMP/repo/manifest.v2-missing-knowledge.txt" --deliverable deliverable.md --scope-path implementation.txt
+
 sed 's/^activation=reviewer|\([^|]*\)|review diff|COMPLETED|PASS|/activation=reviewer|\1|review diff|PENDING|NOT_RUN|/' "$TMP/repo/manifest.txt" > "$TMP/repo/manifest.reviewer-pending.txt"
 expect_blocked_reason 'agent execution is not completed: reviewer' "$GATE" g5 --repo "$TMP/repo" --remote https://example.invalid/factory.git --branch main --upstream origin/main --workspace persistent --manifest "$TMP/repo/manifest.reviewer-pending.txt" --deliverable deliverable.md --scope-path implementation.txt
 
