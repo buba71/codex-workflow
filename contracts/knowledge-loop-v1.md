@@ -33,21 +33,26 @@ Les nouveaux manifestes utilisent `manifest_version=2` et ajoutent
 `activated_roles` (liste séparée par virgules), `agent_receipts` (entrées
 `role:outcome:use:contribution:reason` séparées par virgules; `outcome` vaut
 `RECEIVED`, `NO_MATCH` ou `UNAVAILABLE`, et `contribution` vaut
-`CANDIDATE`, `NONE_JUSTIFIED` ou `NOT_APPLICABLE`), `knowledge_reason`,
-`runtime_request`, `km02_requirement`, `km02_risk_acceptance_ref` et `km02_risk_scope`.
+`CANDIDATE`, `NONE_JUSTIFIED` ou `NOT_APPLICABLE`), `knowledge_reason` et
+`runtime_request`. `km02_requirement` est facultatif et vaut `NOT_REQUIRED` par
+défaut; `REQUIRED` doit être explicite lorsqu’une exigence contractuelle impose
+l’isolation.
 `runtime_request` pointe vers la requête runtime validée par
 `runtime-contract.sh`; son identité de tâche et de mission doit correspondre au
-manifeste. Une requête contenant `filesystem_isolation` interdit
-`km02_requirement=NOT_REQUIRED`. Le
+manifeste. Une requête contenant `filesystem_isolation` bloque la mission si
+l’isolation ne peut pas être attestée, même lorsque l’applicabilité est omise ou
+déclarée `NOT_REQUIRED`. Le
 validateur exige une entrée pour chaque rôle activé et vérifie que la liste est
 liée aux activations de la mission. `CONSULTED` exige un contexte transmis;
 `NO_MATCH` et `UNAVAILABLE` exigent une raison explicite. Un manifeste v1 reste
 accepté uniquement pour les preuves historiques explicitement versionnées.
 
 Une mission `km02_requirement=REQUIRED` reste bloquée tant que la capacité
-technique n'est pas attestée. `NOT_REQUIRED` ne peut être utilisé qu'avec une
-acceptation projet persistante vérifiée par le gate; cette acceptation n'est
-jamais une preuve d'isolation.
+technique n'est pas attestée. Pour toutes les autres missions, KM-02 ne bloque
+pas le passage des gates et aucune acceptation préalable de risque n’est
+requise. Dans tous les cas, le statut technique reste `BLOCKED` tant qu’une
+attestation effective n’existe pas; l’applicabilité ne constitue jamais une
+preuve d’isolation.
 
 Les topics autorisés de ce projet sont `engineering` et `agentic-engineering`. Les
 wikis privés, `agent-memory`, chemins clients et sources

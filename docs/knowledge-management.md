@@ -115,12 +115,38 @@ racine client et le répertoire de preuve ne le sont pas. Cette preuve ne transf
 pas un `codex exec` non isolé en exécution sûre ; l’adapter doit bloquer si la
 capacité n’est pas attestée par le runtime choisi. Le statut technique KM-02 reste
 `BLOCKED`. Une mission où l’isolation est contractuellement requise reste bloquée.
-Une mission où elle n’est pas requise peut continuer uniquement avec une
-acceptation humaine persistante au niveau projet, dont la référence, version,
-périmètre et conditions de sécurité sont vérifiés et recopiés dans la preuve de
-mission. Cette acceptation autorise le risque résiduel; elle ne constitue jamais
-une isolation technique. Tout changement significatif du périmètre ou des
-conditions invalide l’acceptation jusqu’à nouvelle validation humaine.
+Une mission où elle n’est pas requise peut continuer sans acceptation préalable
+de risque au niveau projet ou mission. Les manifestes v2 omettant
+`km02_requirement` sont traités comme `NOT_REQUIRED`; un runtime request
+contenant `filesystem_isolation` ne peut pas être contourné par cette valeur.
+L’applicabilité de la mission ne change jamais le statut technique et ne prouve
+pas une isolation.
+
+### Déclenchement du Wiki Engineering
+
+À G0, avant G1, l’orchestrateur fait une seule recherche ciblée en lecture seule
+dans le topic `engineering` pour toute mission portant sur le développement
+logiciel, l’architecture, la qualité, la sécurité ou un processus d’ingénierie
+réutilisable. Il transmet aux agents activés uniquement les éléments sourcés et
+pertinents. Pour les autres missions, il enregistre `NO_MATCH` avec le motif;
+si la Wiki ou son accès est indisponible, il enregistre `UNAVAILABLE` et
+poursuit avec les sources locales. Une consultation réussie, une absence de
+résultat et une indisponibilité sont toutes traçables; aucun mode ne rend la
+décision de consultation facultative.
+
+La capitalisation du topic `engineering` est déclenchée après G3/G4 lorsqu’un
+agent a identifié une leçon générique réutilisable. Elle doit être anonymisée,
+qualifiée, dédupliquée et scellée; `NONE_JUSTIFIED` exige une justification
+explicite lorsqu’aucune leçon ne s’applique. Après G5, la promotion vers une
+Wiki réelle exige encore l’autorisation d’écriture distincte et ciblée déjà
+prévue par KM-03. Les missions ordinaires ne modifient jamais directement une
+Wiki réelle.
+
+Le skill LLM Wiki n’a pas à être activé manuellement à chaque mission lorsque
+son plugin est installé et disponible : le workflow Factory déclenche la
+consultation à G0. Une invocation explicite `@wiki` peut sélectionner le skill
+pour une opération Wiki directe ou lorsque l’activation automatique n’a pas eu
+lieu; `/wiki` n’est pas une commande Codex dédiée.
 
 ## Graphify
 

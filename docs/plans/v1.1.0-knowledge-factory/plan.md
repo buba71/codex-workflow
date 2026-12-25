@@ -1,5 +1,13 @@
 # Knowledge Factory v1.1.0 — plan d’exécution
 
+## Addendum — simplification KM-02
+
+Décision de livraison : KM-02 reste techniquement `BLOCKED`, mais n’est pas un
+prérequis général des missions. L’applicabilité omise vaut `NOT_REQUIRED`; aucune
+acceptation du risque par projet ou mission n’est exigée. Une mission qui requiert
+explicitement `filesystem_isolation` reste bloquée sans attestation effective.
+Le Knowledge Loop v2, KM-03, les autres gates et SF-04 ne changent pas.
+
 ## 1. Context & Objective
 
 La version v1.1.0 rend le cycle opérationnel des connaissances effectif : chaque
@@ -10,11 +18,9 @@ anonymisés, dédupliqués et scellés pourront être promus vers les sujets glo
 autorisés seulement après G5 et autorisation d’écriture distincte.
 
 KM-02 demeure techniquement `BLOCKED`. Une mission pour laquelle l’isolation
-filesystem n’est pas contractuellement obligatoire peut avancer seulement avec
-une acceptation humaine persistante du risque, au niveau projet, encore valable
-pour le même périmètre et les mêmes conditions de sécurité. Cette acceptation
-est citée dans la preuve de chaque mission; elle ne constitue jamais une preuve
-d’isolation ni une dérogation à une exigence contractuelle d’isolation.
+filesystem n’est pas explicitement requise peut avancer sans acceptation humaine
+préalable du risque. Cette règle ne constitue jamais une preuve d’isolation ni
+une dérogation à une exigence contractuelle d’isolation.
 
 ## 2. Scope & Acceptance Criteria
 
@@ -36,8 +42,8 @@ existants sont réutilisés : `knowledge-loop-check.sh`, `sf-agent-gate.sh`,
   scellement. Une promotion exige G5 final, l’autorisation distincte d’écriture,
   le candidat approuvé et le checkpoint scellé; elle ne commit ni ne publie.
 - `KM-02=REQUIRED` est bloqué sans `filesystem_isolation=ATTESTED`.
-  `KM-02=NOT_REQUIRED` exige une acceptation persistante applicable, révisée
-  lors d’un changement de périmètre ou de conditions de sécurité.
+- L’applicabilité KM-02 omise vaut `NOT_REQUIRED`, sans acceptation persistante;
+  `NOT_REQUIRED` ne peut pas contredire une capacité runtime exigée.
 - Une qualification minimale avec agents natifs réels et connaissances
   fictives prouve réception, usage, contribution puis réutilisation dans une
   autre mission fictive. Les tests déterministes et cette preuve agentique sont
@@ -63,7 +69,7 @@ clients, commit, push et publication.
    de provenance, confidentialité, anonymisation et déduplication.
 4. Aligner `AGENTS.md`, le skill Factory, les guides et templates : consultation
    obligatoire, capitalisation proposée après preuves G3/G4 et validation humaine
-   G5, mode dégradé et acceptation KM-02 correctement bornée.
+  G5, mode dégradé et applicabilité KM-02 explicitement conditionnelle.
 5. Ajouter des fixtures temporaires de Wiki exclusivement fictives. La preuve
    agentique emploie deux missions fictives et des agents natifs : le premier
    consomme un contexte synthétique et produit un candidat; après promotion
@@ -76,7 +82,7 @@ clients, commit, push et publication.
 | Plan versionné G1 | Planner | G0 `PASS` | `PASS` — vérifié par le session owner |
 | Contrat Knowledge Loop et validateur | Backend / session owner | plan G1 | `PASS` |
 | Évidence par agent et intégration `sf-agent-gate` | Backend / session owner | contrat | `PASS` |
-| Règle KM-02 et acceptation persistante | Backend / session owner | contrat, modèle de preuve | `PASS` |
+| Applicabilité conditionnelle KM-02 | Backend / session owner | contrat, validateur et tests | `PASS` |
 | Généralisation/promotion KM-03 | Backend / session owner | contrat | `PASS` |
 | Documentation v1.1.0 | session owner | comportement validé | `PASS` |
 | Tests déterministes et qualification native fictive | QA / session owner | implémentation | `PASS` |
@@ -111,7 +117,7 @@ la limitation KM-02. Aucun agent ne modifie les fichiers hors de son périmètre
   indisponibilité, source/provenance, refus de topic, réception et contribution
   de chaque rôle activé, et KM-02 requis/non requis.
 - `tests/test-sf-agent-gate.sh` : cohérence entre activation réelle et preuves
-  Knowledge Loop, G5 et acceptation du risque correctement bornée.
+  Knowledge Loop, et G5.
 - `tests/test-km03-capitalization.sh` et
   `tests/test-km03-wiki-integration.sh` : anonymisation, qualification,
   déduplication, scellement/intégrité, refus sans G5/autorisation, promotion
@@ -131,10 +137,8 @@ filesystem indépendante.
 - La consultation obligatoire peut être indisponible : le contrat conserve
   `UNAVAILABLE`, le motif et le mode dégradé, au lieu d’inventer une
   consultation.
-- L’acceptation persistante réduit les sollicitations répétées mais ne vaut que
-  pour le projet, le périmètre et les conditions approuvés. Sa référence,
-  version, date et portée sont obligatoires par mission; toute variation
-  significative exige une nouvelle validation humaine.
+- KM-02 demeure une limitation technique documentée; l’applicabilité de la
+  mission ne doit jamais être présentée comme une isolation effective.
 - Les manifestes ne sont pas des ACL. Ils n’affirment pas d’isolation technique;
   les missions où celle-ci est exigée restent bloquées.
 - La promotion reste une écriture sensible : G5 et l’autorisation séparée
@@ -157,7 +161,8 @@ cycle.
 - [x] G2 : six chantiers implémentés, sans modification du contrat runtime.
 - [x] G3 : tests ciblés/régressions et qualification native fictive exécutés.
 - [x] G4 `PASS` : revue indépendante finale effectuée après corrections et revalidation QA.
-- [ ] G5 `BLOCKED` : preuves préparées; validation humaine requise avant tout commit ou publication.
+- [x] G5 initial : `BLOCKED` car l’ancien contrat exigeait une acceptation KM-02;
+  l’addendum de simplification retire cette condition et porte ses propres preuves.
 
 Estimation : 3–5 jours pour implémentation et tests, 0,5–1 jour pour revue et
 préparation de livraison. Cette estimation suppose que les primitives de tests

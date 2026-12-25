@@ -46,7 +46,7 @@ deliberately after reviewing the diff and recording compatibility.
 
 ## Optional knowledge capabilities
 
-Graphify may be used for targeted code understanding and impact navigation. LLM Wiki may be used for project-private or transversal knowledge when its local permissions and source boundaries are configured. Neither tool replaces source files, tests, human validation, the seven agents or gates G0–G5. See [docs/knowledge-management.md](docs/knowledge-management.md) and [docs/pipelines.md](docs/pipelines.md).
+Graphify is optional and may support targeted code understanding and impact navigation. LLM Wiki is an optional integration tool, but the Knowledge Loop consultation decision is required at G0: the orchestrator records a sourced lookup, `NO_MATCH` or `UNAVAILABLE`. Engineering work consults the allowlisted Engineering topic once before G1 when the skill and configured Wiki are available. Neither tool replaces source files, tests, human validation, the seven agents or gates G0–G5. See [docs/knowledge-management.md](docs/knowledge-management.md) and [docs/pipelines.md](docs/pipelines.md).
 
 ## Capability status
 
@@ -54,7 +54,7 @@ Graphify may be used for targeted code understanding and impact navigation. LLM 
 | --- | --- |
 | Implemented | Seven bounded profiles, five V1 pipelines, G0–G5 rules, runtime-neutral contracts, KM-03 local capitalization and CI validation. |
 | Tested | Bash/Python syntax, contract rejection paths, generic isolated runtime attestation, knowledge-loop fixtures, Markdown links and secret scanning. |
-| Operational conditionally | `filesystem_isolation` and KM-02 only when the selected runtime or its infrastructure supplies a matching black-box attestation; Graphify and LLM Wiki remain optional. |
+| Operational conditionally | `filesystem_isolation` is available only when the selected runtime or its infrastructure supplies a matching black-box attestation. KM-02 remains technically `BLOCKED` but is non-blocking by default; missions explicitly requiring isolation remain blocked without attestation. Graphify and LLM Wiki remain optional tools. |
 | Not demonstrated | Filesystem isolation inherited by a native provider-specific sub-agent, cryptographic authenticity of an external runtime, and final human G5 acceptance. |
 
 ## Adapt an existing project
@@ -72,6 +72,7 @@ This repository contains workflow documentation, agent profiles, deterministic
 validators, local evidence fixtures and their tests. It has no application code,
 dependency manifest or deployment configuration; it does contain a GitHub Actions
 CI validation pipeline. SF-04 is runtime-
-neutral and demonstrated with a generic isolated fixture; KM-02 is operational
-only when the selected runtime provides the attested OS boundary. No commit,
+neutral and demonstrated with a generic isolated fixture; KM-02 native isolation
+is not demonstrated and remains `BLOCKED`, without blocking missions that do not
+explicitly require it. No commit,
 push, deployment or release publication is implied.

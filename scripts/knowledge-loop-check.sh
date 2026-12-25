@@ -87,30 +87,13 @@ if [[ ${value[manifest_version]} == 2 ]]; then
   [[ "$request_task" == "${value[task_id]}" && "$request_mission" == "${value[mission]}" ]] || blocked 'runtime request identity mismatch'
   [[ ${value[activated_roles]:-} != '' ]] || blocked 'activated_roles is required for manifest v2'
   [[ ${value[agent_receipts]:-} != '' ]] || blocked 'agent_receipts is required for manifest v2'
-  [[ ${value[km02_requirement]:-} == REQUIRED || ${value[km02_requirement]:-} == NOT_REQUIRED ]] || blocked 'invalid KM-02 applicability'
+  km02_requirement=${value[km02_requirement]:-NOT_REQUIRED}
+  [[ $km02_requirement == REQUIRED || $km02_requirement == NOT_REQUIRED ]] || blocked 'invalid KM-02 applicability'
   [[ ${value[km02_status]} == BLOCKED ]] || blocked 'KM-02 technical status must remain BLOCKED'
-  if [[ ${value[km02_requirement]} == REQUIRED ]]; then
+  if [[ $km02_requirement == REQUIRED ]]; then
     blocked 'KM-02 is required but remains unattested'
   else
     case ",$request_capabilities," in *,filesystem_isolation,*) blocked 'NOT_REQUIRED cannot override contractual filesystem isolation' ;; esac
-    [[ ${value[km02_risk_acceptance]:-} == APPROVED ]] || blocked 'NOT_REQUIRED requires persistent risk acceptance'
-    [[ ${value[km02_risk_record]:-} != '' ]] || blocked 'project risk acceptance record is missing'
-    case "${value[km02_risk_record]}" in /*|../*|*/../*|*"/.." ) blocked 'risk acceptance record path escapes repository' ;; esac
-    risk_record="$(realpath -m -- "$repo/${value[km02_risk_record]}")"
-    case "$risk_record" in "$repo"/*) ;; *) blocked 'risk acceptance record path escapes repository' ;; esac
-    [[ -f "$risk_record" ]] || blocked 'project risk acceptance record does not exist'
-    declare -A risk_value
-    while IFS= read -r risk_line || [[ -n "$risk_line" ]]; do
-      [[ "$risk_line" == *=* ]] || continue
-      risk_value[${risk_line%%=*}]=${risk_line#*=}
-    done < "$risk_record"
-    [[ ${risk_value[status]:-} == APPROVED ]] || blocked 'project risk acceptance is not approved'
-    [[ ${risk_value[ref]:-} == "${value[km02_risk_acceptance_ref]:-}" ]] || blocked 'risk acceptance reference mismatch'
-    [[ ${risk_value[version]:-} != '' && ${risk_value[ref]:-} == *:* ]] || blocked 'risk acceptance version is missing'
-    [[ ${risk_value[scope]:-} == "${value[km02_risk_scope]:-}" ]] || blocked 'risk acceptance scope mismatch'
-    [[ ${risk_value[security_conditions]:-} == "${value[km02_security_conditions]:-}" ]] || blocked 'risk acceptance security conditions mismatch'
-    [[ ${risk_value[mission]:-} == "${value[mission]:-}" ]] || blocked 'risk acceptance mission mismatch'
-    [[ ${risk_value[approved_by]:-} != '' && ${risk_value[approved_at]:-} != '' ]] || blocked 'risk acceptance approver/date missing'
   fi
   IFS=',' read -r -a receipt_roles <<< "${value[activated_roles]}"
   declare -A receipt_seen

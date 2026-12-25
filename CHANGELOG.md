@@ -20,8 +20,9 @@ Elle n'est ni taguée ni publiée : G5 reste soumis à validation humaine.
   `UNAVAILABLE`), reçus et décisions de contribution par agent activé, et
   validation du cycle dans les gates existants.
 - Applicabilité KM-02 par mission : l’isolation reste techniquement `BLOCKED`;
-  une mission où elle n’est pas contractuellement requise ne peut continuer
-  qu’avec acceptation humaine persistante au niveau projet, tracée et applicable.
+  elle est non bloquante par défaut et ne requiert aucune acceptation préalable.
+  Une mission exigeant explicitement `filesystem_isolation` reste bloquée sans
+  attestation effective.
 - Preuves durables de PILOT-01 sous `docs/evidence/km-03/`.
 
 KM-02 n’est pas résolu techniquement et aucun résultat de ces changements ne
@@ -38,9 +39,8 @@ travaux expérimentaux et les preuves KM-02 historiques sont préservés dans
 
 ### Limites et gates
 
-- SF-04 reste `BLOCKED`. KM-02 reste techniquement `BLOCKED`; les missions
-  exigeant l’isolation restent bloquées, et les autres restent bloquées tant
-  qu’une acceptation projet persistante correspondante n’est pas approuvée.
+- SF-04 reste `BLOCKED`. KM-02 reste techniquement `BLOCKED`; seules les missions
+  exigeant explicitement l’isolation sont bloquées sans attestation.
 - La déduplication KM-03 n'est pas sémantique.
 
 ## [1.0.0] — 2026-12-09

@@ -65,16 +65,6 @@ expect_blocked "$CHECKER" validate --manifest "$TMP/missing-graph.tsv" --repo "$
 sed 's/^km03_status=.*/km03_status=PENDING/; s/^human_validation=.*/human_validation=PENDING/' "$TMP/nominal.tsv" >"$TMP/unvalidated-km03.tsv"
 expect_blocked "$CHECKER" validate --manifest "$TMP/unvalidated-km03.tsv" --repo "$ROOT"
 
-cat >"$TMP/km02-acceptance.txt" <<'EOF'
-status=APPROVED
-ref=project-risk:1
-version=1
-scope=fictional-knowledge-mission
-security_conditions=no-client-data;global-topics-only
-mission=targeted-knowledge-integration
-approved_by=test-reviewer
-approved_at=2026-12-25
-EOF
 sed \
   -e 's/^manifest_version=.*/manifest_version=2/' \
   -e 's/^km03_status=.*/km03_status=NONE_JUSTIFIED/' \
@@ -84,18 +74,10 @@ sed \
   -e '$aactivated_roles=software-architect' \
   -e '$aagent_receipts=software-architect:RECEIVED:used-context:NONE_JUSTIFIED:no-new-generalizable-lesson' \
   -e '$aknowledge_reason=targeted synthetic retrieval' \
-  -e '$akm02_requirement=NOT_REQUIRED' \
-  -e '$akm02_risk_acceptance=APPROVED' \
-  -e '$akm02_risk_record=../../../../tmp/km02-acceptance.txt' \
-  -e '$akm02_risk_acceptance_ref=project-risk:1' \
-  -e '$akm02_risk_scope=fictional-knowledge-mission' \
-  -e '$akm02_security_conditions=no-client-data;global-topics-only' \
   "$TMP/nominal.tsv" >"$TMP/v2.tsv"
-# The checker resolves project records under --repo; install only this synthetic record in a temp repo mirror.
 mkdir -p "$TMP/repo/.codex/agents" "$TMP/repo/.codex/skills"
 cp -R "$ROOT/.codex/agents/." "$TMP/repo/.codex/agents/"
 cp -R "$ROOT/.codex/skills/software-factory" "$TMP/repo/.codex/skills/"
-cp "$TMP/km02-acceptance.txt" "$TMP/repo/risk.txt"
 cat > "$TMP/repo/runtime-request.txt" <<EOF
 contract_version=1
 kind=request
@@ -110,8 +92,15 @@ isolation_policy=none
 isolation_allowed_roots=none
 isolation_denied_roots=none
 EOF
-sed -i -e 's|^km02_risk_record=.*|km02_risk_record=risk.txt|' -e '$aruntime_request=runtime-request.txt' "$TMP/v2.tsv"
+sed -i -e '$aruntime_request=runtime-request.txt' "$TMP/v2.tsv"
+# Omitted applicability defaults to NOT_REQUIRED without a risk record.
 expect_pass "$CHECKER" validate --manifest "$TMP/v2.tsv" --repo "$TMP/repo"
+sed '$akm02_requirement=NOT_REQUIRED' "$TMP/v2.tsv" > "$TMP/v2-not-required.tsv"
+expect_pass "$CHECKER" validate --manifest "$TMP/v2-not-required.tsv" --repo "$TMP/repo"
+sed '$akm02_requirement=REQUIRED' "$TMP/v2.tsv" > "$TMP/v2-required.tsv"
+expect_blocked "$CHECKER" validate --manifest "$TMP/v2-required.tsv" --repo "$TMP/repo"
+sed 's/^km02_status=.*/km02_status=PASS/' "$TMP/v2.tsv" > "$TMP/v2-false-km02-pass.tsv"
+expect_blocked "$CHECKER" validate --manifest "$TMP/v2-false-km02-pass.tsv" --repo "$TMP/repo"
 sed 's/^g5_status=.*/g5_status=PASS/' "$TMP/v2.tsv" > "$TMP/v2-g5-pass.tsv"
 expect_pass "$CHECKER" validate --manifest "$TMP/v2-g5-pass.tsv" --repo "$TMP/repo"
 sed 's/^agent_receipts=.*/agent_receipts=qa:USED/' "$TMP/v2.tsv" > "$TMP/v2-missing-receipt.tsv"
@@ -124,10 +113,10 @@ sed -e 's/^knowledge_decision=.*/knowledge_decision=NO_MATCH/' -e 's|^wiki_sourc
 expect_pass "$CHECKER" validate --manifest "$TMP/v2-no-match.tsv" --repo "$TMP/repo"
 sed -e 's/^knowledge_decision=.*/knowledge_decision=UNAVAILABLE/' -e 's|^wiki_source=.*|wiki_source=UNAVAILABLE|' -e 's/^knowledge_transmitted=.*/knowledge_transmitted=/' -e 's/^knowledge_reason=.*/knowledge_reason=wiki-unavailable/' "$TMP/v2.tsv" > "$TMP/v2-unavailable.tsv"
 expect_pass "$CHECKER" validate --manifest "$TMP/v2-unavailable.tsv" --repo "$TMP/repo"
-sed 's/^km02_risk_scope=.*/km02_risk_scope=changed-scope/' "$TMP/v2.tsv" > "$TMP/v2-stale-risk.tsv"
-expect_blocked "$CHECKER" validate --manifest "$TMP/v2-stale-risk.tsv" --repo "$TMP/repo"
 sed 's/^required_capabilities=.*/required_capabilities=run_command,filesystem_isolation/' "$TMP/repo/runtime-request.txt" > "$TMP/repo/runtime-request-isolation.txt"
 sed 's|^runtime_request=.*|runtime_request=runtime-request-isolation.txt|' "$TMP/v2.tsv" > "$TMP/v2-runtime-isolation.tsv"
 expect_blocked "$CHECKER" validate --manifest "$TMP/v2-runtime-isolation.tsv" --repo "$TMP/repo"
+sed -e 's|^runtime_request=.*|runtime_request=runtime-request-isolation.txt|' -e '$akm02_requirement=NOT_REQUIRED' "$TMP/v2.tsv" > "$TMP/v2-runtime-isolation-overridden.tsv"
+expect_blocked "$CHECKER" validate --manifest "$TMP/v2-runtime-isolation-overridden.tsv" --repo "$TMP/repo"
 
 printf 'PASS: Knowledge Factory integration scenarios\n'
