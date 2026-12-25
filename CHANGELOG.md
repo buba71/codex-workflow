@@ -2,10 +2,11 @@
 
 Toutes les évolutions notables de la Software Factory sont documentées ici.
 
-## [1.1.0] — préparation, non publiée
+## [1.1.0] — 2026-12-26
 
-Cette version est proposée comme évolution mineure compatible avec v1.0.0.
-Elle n'est ni taguée ni publiée : G5 reste soumis à validation humaine.
+Évolution mineure compatible avec v1.0.0. KM-02 reste techniquement `BLOCKED`
+mais n’est plus un prérequis par défaut; les missions exigeant explicitement
+l’isolation filesystem restent bloquées sans attestation effective.
 
 ### Ajouts
 
