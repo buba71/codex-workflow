@@ -1,6 +1,6 @@
 # Knowledge Management
 
-La gestion des connaissances est une capacité optionnelle de la Software Factory. Elle complète les sources du projet ; elle ne les remplace pas et ne devient pas un nouvel orchestrateur.
+La consultation et la proposition de capitalisation font partie du cycle normal de chaque mission de la Software Factory. Elles complètent les sources du projet ; elles ne les remplacent pas et ne créent pas de nouvel orchestrateur.
 
 ## Espaces de connaissance
 
@@ -18,7 +18,7 @@ Chaque adaptateur définit une liste blanche de topics autorisés et refuse par 
 
 ## Responsabilité et cycle
 
-En V1, le rôle de **Knowledge Curator** est porté par l’orchestrateur de session. Il ne s’agit pas d’un huitième agent. L’orchestrateur :
+Le rôle de **Knowledge Curator** est porté par l’orchestrateur de session. Il ne s’agit pas d’un huitième agent. L’orchestrateur :
 
 - sélectionne les sources pertinentes ;
 - vérifie que les connaissances sont dans le bon espace ;
@@ -27,11 +27,11 @@ En V1, le rôle de **Knowledge Curator** est porté par l’orchestrateur de ses
 - propose la capitalisation après validation humaine ;
 - conserve la provenance, l’état de validation et les limites de réutilisation.
 
-## Consultation ciblée
+## Consultation et réception par agent
 
-À G0, l’orchestrateur consulte le Wiki seulement si la tâche présente une incertitude que les sources locales ne couvrent pas. Il privilégie une requête consolidée, limite le contexte transmis à environ 1 000 tokens et ne transmet que les passages utiles, avec leur source et leur niveau de confiance.
+À G0, l’orchestrateur effectue une requête consolidée sur les topics globaux autorisés et enregistre un résultat explicite : `CONSULTED` si une connaissance pertinente est trouvée, `NO_MATCH` si la source fonctionne mais ne répond pas à la question, ou `UNAVAILABLE` si la source ne peut pas être interrogée. `NO_MATCH` et `UNAVAILABLE` incluent la requête, le topic et un motif; aucun de ces états ne se présente comme une consultation réussie. Le contexte transmis est limité à environ 1 000 tokens, sourcé et pertinent.
 
-Les agents ne consultent pas séparément le même espace pour une même question. Une nouvelle consultation est justifiée seulement par une question distincte, une source mise à jour ou une contradiction à résoudre. Les éléments critiques sont toujours revérifiés dans le code, la documentation approuvée ou les preuves de test.
+Chaque agent activé reçoit le contexte sourcé ou le résultat `NO_MATCH`/`UNAVAILABLE`; son reçu indique ce qu’il a exploité ou pourquoi ce contexte n’était pas pertinent. L’agent enregistre également une contribution candidate, une absence justifiée de connaissance réutilisable ou une non-applicabilité justifiée. Les agents ne consultent pas séparément le même espace pour une même question. Une nouvelle consultation est justifiée seulement par une question distincte, une source mise à jour ou une contradiction à résoudre. Les éléments critiques sont toujours revérifiés dans le code, la documentation approuvée ou les preuves de test.
 
 ## Connaissances utiles par agent
 
@@ -47,9 +47,9 @@ Les agents ne consultent pas séparément le même espace pour une même questio
 
 Ces connaissances orientent l’analyse ; elles ne donnent pas d’autorité supplémentaire à un agent et ne permettent pas de modifier les frontières définies dans `AGENTS.md`.
 
-## Capitalisation après validation humaine
+## Contribution et capitalisation supervisées
 
-La capitalisation intervient après G3/G4 et validation humaine à G5. L’orchestrateur prépare un candidat contenant : la leçon, la source, le périmètre, la date, le niveau de confiance, les données supprimées et l’espace cible. Rien n’est publié automatiquement.
+Après G3/G4, chaque agent activé signale une connaissance réutilisable ou justifie l’absence de contribution. L’orchestrateur prépare les candidats avec KM-03 : leçon, source, périmètre, date, confiance, anonymisation et topic cible. La qualification, la déduplication et le scellement restent locaux. Rien n’est publié automatiquement.
 
 Avant écriture, il contrôle :
 
@@ -58,12 +58,13 @@ Avant écriture, il contrôle :
 3. l’anonymisation des noms, chemins, identifiants et exemples sensibles ;
 4. la déduplication avec les articles existants ;
 5. la séparation entre connaissance projet et connaissance transversale ;
-6. l’autorisation humaine explicite.
+6. le résultat G5 final et l’autorisation humaine distincte, ciblée sur l’écriture du topic.
 
 Une connaissance marquée invalide, rétractée ou dépassée est revue avant toute
-réutilisation et ne peut pas servir de preuve de gate. La publication n’intervient
-qu’après G5 ; en cas d’autorisation ou de capacité manquante, le candidat reste non
-publié et la limitation est signalée.
+réutilisation et ne peut pas servir de preuve de gate. La promotion n’intervient
+qu’après G5 final et autorisation d’écriture distincte ; un checkpoint scellé
+conserve `publication=FORBIDDEN`. En cas de preuve ou de capacité manquante, le
+candidat reste local et la limitation est signalée.
 
 Les capacités natives de LLM Wiki sont privilégiées : index et articles comme sources, compilation incrémentale, lint structurel, identité stable, rétractation et checkpoints lorsque nécessaires.
 
@@ -71,7 +72,7 @@ La distinction opérationnelle est la suivante : le skill `wiki-query` fournit l
 
 ## Fonctionnement dégradé
 
-Sans wiki ou sans graphe exploitable, l’orchestrateur continue avec le dépôt, l’adaptateur projet, les documents approuvés, Git et les tests. Il note `Wiki unavailable` ou `Graphify unavailable` dans le handoff ou les métriques, ne bloque pas G0 et ne prétend pas avoir réalisé la consultation manquante. Les recherches locales et les preuves de test restent valides ; elles ne sont pas remplacées par une inférence de graphe.
+Sans Wiki exploitable, l’orchestrateur enregistre `UNAVAILABLE`, son motif et le mode dégradé, puis continue avec le dépôt, l’adaptateur projet, les documents approuvés, Git et les tests si aucun contrat n’exige la source manquante. Il ne prétend pas avoir réalisé la consultation manquante. Les recherches locales et preuves de test restent valides ; elles ne sont pas remplacées par une inférence de graphe.
 
 ## KM-03 — capitalisation supervisée locale
 
@@ -86,21 +87,20 @@ déduplication.
 
 `validate --decision APPROVED` exige un reviewer, le scope et un timestamp ;
 `lint` vérifie les champs et l’absence de publication ; `checkpoint` exige que
-tous les candidats soient approuvés et scelle uniquement les hashes locaux.
-KM-03 ne publie rien et ne fournit pas d’ACL filesystem. KM-02 est opérationnel
-uniquement pour un runtime qui fournit l’attestation OS décrite ci-dessous ; le
-chemin natif `codex exec` documenté reste `BLOCKED` lorsqu’il n’hérite pas de cette
-politique.
+tous les candidats soient approuvés et scelle uniquement les hashes locaux. La
+promotion vérifie les hashes du checkpoint, le scope global autorisé, une preuve
+G5 finale et une autorisation d’écriture distincte bornée au topic. KM-03 ne
+publie pas automatiquement et ne fournit pas d’ACL filesystem.
 
 ## Intégration vérifiable V1
 
 Le contrat [Knowledge Factory V1](../contracts/knowledge-loop-v1.md) et son contrôle
 déterministe `scripts/knowledge-loop-check.sh` relient ces règles à une preuve de
-mission : consultation avant G1, transmission et consommateurs, sélection du profil
-et du modèle/effort, décision Graphify, état KM-03 après validation et métriques.
-Le contrôle est local et sans écriture Wiki. La preuve fictive ciblée est conservée
-sous `docs/evidence/knowledge-factory-v1/scenario-01/`; elle démontre l’exploitation
-du contexte mais ne constitue pas une publication ni une preuve d’isolation KM-02.
+mission : résultat de consultation, reçus/contributions des rôles activés,
+applicabilité KM-02, sélection du profil et du modèle/effort, décision Graphify,
+état KM-03 et métriques. Le contrôle est local et sans écriture Wiki. Les preuves
+historiques restent identifiées comme scénarios de contrat; elles ne démontrent
+pas à elles seules une consultation ou contribution par un agent natif réel.
 
 ## KM-02 — isolation effective
 
@@ -113,7 +113,14 @@ Reviewer. Le test `tests/test-runtime-attestation.sh` démontre cette frontière
 un Reviewer générique lancé sous `bwrap` : les racines autorisées sont lisibles, la
 racine client et le répertoire de preuve ne le sont pas. Cette preuve ne transforme
 pas un `codex exec` non isolé en exécution sûre ; l’adapter doit bloquer si la
-capacité n’est pas attestée par le runtime choisi.
+capacité n’est pas attestée par le runtime choisi. Le statut technique KM-02 reste
+`BLOCKED`. Une mission où l’isolation est contractuellement requise reste bloquée.
+Une mission où elle n’est pas requise peut continuer uniquement avec une
+acceptation humaine persistante au niveau projet, dont la référence, version,
+périmètre et conditions de sécurité sont vérifiés et recopiés dans la preuve de
+mission. Cette acceptation autorise le risque résiduel; elle ne constitue jamais
+une isolation technique. Tout changement significatif du périmètre ou des
+conditions invalide l’acceptation jusqu’à nouvelle validation humaine.
 
 ## Graphify
 

@@ -90,7 +90,7 @@ done
 [ "${value[workspace]}" = "$repo_root" ] || blocked 'manifest workspace mismatch'
 [ "${value[branch]}" = "$branch" ] || blocked 'manifest branch identity mismatch'
 [ "${value[upstream]}" = "$upstream" ] || blocked 'manifest upstream identity mismatch'
-[ "${value[manifest_version]}" = 1 ] || blocked 'unsupported manifest version'
+[ "${value[manifest_version]}" = 1 ] || [ "${value[manifest_version]}" = 2 ] || blocked 'unsupported manifest version'
 
 canonicalize_scope_path() {
   local path="$1" canonical relative
@@ -228,6 +228,23 @@ for gate in g0 g1 g2 g3 g4; do
     grep -Fqx "diff_identity=${value[g4_fingerprint]}" "$proof" || blocked 'G4 evidence diff fingerprint mismatch'
   fi
 done
+
+# When a mission declares a Knowledge Loop manifest, validate it as part of G5.
+# Existing missions without knowledge obligations retain the historical gate path.
+if [ -n "${value[knowledge_manifest]:-}" ]; then
+  [ -f "${value[knowledge_manifest]}" ] || blocked 'declared Knowledge Loop manifest is missing'
+  "$SCRIPT_DIR/knowledge-loop-check.sh" validate --manifest "${value[knowledge_manifest]}" --repo "$repo" >/dev/null \
+    || blocked 'Knowledge Loop evidence is not conformant'
+  knowledge_roles="$(awk -F= '$1 == "activated_roles" { print $2; exit }' "${value[knowledge_manifest]}")"
+  [ -n "$knowledge_roles" ] || blocked 'Knowledge Loop activated role list is missing'
+  expected_roles="$(printf '%s\n' "${g1_roles[@]}" | sort | paste -sd, -)"
+  actual_roles="$(printf '%s' "$knowledge_roles" | tr ',' '\n' | sed '/^$/d' | sort | paste -sd, -)"
+  [ "$actual_roles" = "$expected_roles" ] || blocked 'Knowledge Loop roles do not match actual G1 activations'
+  knowledge_g5="$(awk -F= '$1 == "g5_status" { print $2; exit }' "${value[knowledge_manifest]}")"
+  [ "$knowledge_g5" = "${value[g5_status]}" ] || blocked 'Knowledge Loop G5 status does not match the Factory manifest'
+elif [ "${value[manifest_version]}" -ge 2 ] 2>/dev/null; then
+  blocked 'manifest v2 requires a Knowledge Loop manifest'
+fi
 
 case "${value[g3_initial_status]}:${value[g3_final_status]}" in
   PASS:PASS) ;;

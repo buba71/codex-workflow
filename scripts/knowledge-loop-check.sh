@@ -5,6 +5,7 @@ usage() {
   printf 'Usage: %s validate --manifest FILE --repo ROOT\n' "$0" >&2
   exit 2
 }
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 
 blocked() {
   printf 'BLOCKED: %s\n' "$1" >&2
@@ -40,31 +41,113 @@ while IFS= read -r line || [[ -n "$line" ]]; do
   value[$key]=$val
 done < "$manifest"
 
-required=(manifest_version task_id pipeline mission knowledge_decision wiki_topic wiki_source wiki_query knowledge_transmitted knowledge_used_by selected_skill selected_role selected_context selected_model selected_effort graphify_decision graphify_reason graphify_evidence km03_status human_validation metrics_status metrics_context_tokens metrics_subagent_tokens km02_status g0_status g1_status g2_status g3_status g4_status g5_status)
+required=(manifest_version task_id pipeline mission knowledge_decision wiki_topic wiki_source wiki_query selected_skill selected_model selected_effort graphify_decision graphify_reason graphify_evidence km03_status human_validation metrics_status metrics_context_tokens metrics_subagent_tokens km02_status g0_status g1_status g2_status g3_status g4_status g5_status)
 for key in "${required[@]}"; do
   [[ -n ${value[$key]:-} ]] || blocked "required field is missing: $key"
 done
 
-[[ ${value[manifest_version]} == 1 ]] || blocked 'unsupported manifest version'
+[[ ${value[manifest_version]} == 1 || ${value[manifest_version]} == 2 ]] || blocked 'unsupported manifest version'
 [[ ${value[pipeline]} =~ ^(discovery|audit|recovery|feature-development|bug-resolution)$ ]] || blocked 'invalid pipeline'
-[[ ${value[knowledge_decision]} == CONSULTED ]] || blocked 'scenario must attest a targeted Wiki consultation'
+case ${value[knowledge_decision]} in CONSULTED|NO_MATCH|UNAVAILABLE) ;; *) blocked 'invalid knowledge decision' ;; esac
 [[ ${value[wiki_topic]} == engineering || ${value[wiki_topic]} == agentic-engineering ]] || blocked "Wiki topic is not allowlisted: ${value[wiki_topic]}"
 [[ ${value[wiki_source]} != /* ]] || blocked 'machine-specific Wiki paths are forbidden'
 [[ ${value[wiki_source]} != *client* && ${value[wiki_source]} != *agent-memory* ]] || blocked 'client or agent-memory source is forbidden'
-[[ ${value[wiki_source]} == *.md ]] || blocked 'Wiki source must identify a Markdown article'
-[[ ${value[knowledge_transmitted]} != '' ]] || blocked 'consulted knowledge was not transmitted'
-[[ ${value[knowledge_used_by]} != '' ]] || blocked 'transmitted knowledge has no consuming agent'
-[[ ${value[selected_context]} == "${value[wiki_topic]}:"* ]] || blocked 'selected context is not tied to the consulted topic'
+if [[ ${value[manifest_version]} == 1 ]]; then
+  [[ ${value[selected_role]:-} != '' && ${value[selected_context]:-} != '' ]] || blocked 'selected role/context is required for manifest v1'
+  [[ ${value[wiki_source]} == *.md ]] || blocked 'Wiki source must identify a Markdown article'
+fi
+if [[ ${value[manifest_version]} == 1 ]]; then
+  [[ ${value[knowledge_transmitted]:-} != '' ]] || blocked 'knowledge_transmitted is required for manifest v1'
+  [[ ${value[knowledge_used_by]:-} != '' ]] || blocked 'transmitted knowledge has no consuming agent'
+fi
+if [[ ${value[knowledge_decision]} == CONSULTED ]]; then
+  [[ ${value[knowledge_transmitted]} != '' ]] || blocked 'consulted knowledge was not transmitted'
+  if [[ ${value[manifest_version]} == 1 ]]; then
+    [[ ${value[knowledge_used_by]:-} != '' ]] || blocked 'consulted knowledge has no consuming agent'
+  fi
+  [[ ${value[wiki_source]} == *.md ]] || blocked 'consulted Wiki source must identify a Markdown article'
+  if [[ ${value[manifest_version]} == 1 ]]; then
+    [[ ${value[selected_context]} == "${value[wiki_topic]}:"* ]] || blocked 'selected context is not tied to the consulted topic'
+  fi
+else
+  [[ ${value[knowledge_reason]:-} != '' ]] || blocked 'knowledge decision requires a reason'
+  [[ ${value[wiki_source]} == NONE || ${value[wiki_source]} == UNAVAILABLE ]] || blocked 'non-consulted source state is invalid'
+fi
 
+if [[ ${value[manifest_version]} == 2 ]]; then
+  [[ ${value[runtime_request]:-} != '' ]] || blocked 'runtime_request is required for manifest v2'
+  case "${value[runtime_request]}" in /*|../*|*/../*|*"/.." ) blocked 'runtime request path escapes repository' ;; esac
+  runtime_request_path="$(realpath -m -- "$repo/${value[runtime_request]}")"
+  case "$runtime_request_path" in "$repo"/*) ;; *) blocked 'runtime request path escapes repository' ;; esac
+  [[ -f "$runtime_request_path" ]] || blocked 'runtime request does not exist'
+  "$SCRIPT_DIR/runtime-contract.sh" validate-request "$runtime_request_path" >/dev/null || blocked 'runtime request is invalid'
+  request_task="$(awk -F= '$1 == "task_id" {print $2; exit}' "$runtime_request_path")"
+  request_mission="$(awk -F= '$1 == "mission" {print $2; exit}' "$runtime_request_path")"
+  request_capabilities="$(awk -F= '$1 == "required_capabilities" {print $2; exit}' "$runtime_request_path")"
+  [[ "$request_task" == "${value[task_id]}" && "$request_mission" == "${value[mission]}" ]] || blocked 'runtime request identity mismatch'
+  [[ ${value[activated_roles]:-} != '' ]] || blocked 'activated_roles is required for manifest v2'
+  [[ ${value[agent_receipts]:-} != '' ]] || blocked 'agent_receipts is required for manifest v2'
+  [[ ${value[km02_requirement]:-} == REQUIRED || ${value[km02_requirement]:-} == NOT_REQUIRED ]] || blocked 'invalid KM-02 applicability'
+  [[ ${value[km02_status]} == BLOCKED ]] || blocked 'KM-02 technical status must remain BLOCKED'
+  if [[ ${value[km02_requirement]} == REQUIRED ]]; then
+    blocked 'KM-02 is required but remains unattested'
+  else
+    case ",$request_capabilities," in *,filesystem_isolation,*) blocked 'NOT_REQUIRED cannot override contractual filesystem isolation' ;; esac
+    [[ ${value[km02_risk_acceptance]:-} == APPROVED ]] || blocked 'NOT_REQUIRED requires persistent risk acceptance'
+    [[ ${value[km02_risk_record]:-} != '' ]] || blocked 'project risk acceptance record is missing'
+    case "${value[km02_risk_record]}" in /*|../*|*/../*|*"/.." ) blocked 'risk acceptance record path escapes repository' ;; esac
+    risk_record="$(realpath -m -- "$repo/${value[km02_risk_record]}")"
+    case "$risk_record" in "$repo"/*) ;; *) blocked 'risk acceptance record path escapes repository' ;; esac
+    [[ -f "$risk_record" ]] || blocked 'project risk acceptance record does not exist'
+    declare -A risk_value
+    while IFS= read -r risk_line || [[ -n "$risk_line" ]]; do
+      [[ "$risk_line" == *=* ]] || continue
+      risk_value[${risk_line%%=*}]=${risk_line#*=}
+    done < "$risk_record"
+    [[ ${risk_value[status]:-} == APPROVED ]] || blocked 'project risk acceptance is not approved'
+    [[ ${risk_value[ref]:-} == "${value[km02_risk_acceptance_ref]:-}" ]] || blocked 'risk acceptance reference mismatch'
+    [[ ${risk_value[version]:-} != '' && ${risk_value[ref]:-} == *:* ]] || blocked 'risk acceptance version is missing'
+    [[ ${risk_value[scope]:-} == "${value[km02_risk_scope]:-}" ]] || blocked 'risk acceptance scope mismatch'
+    [[ ${risk_value[security_conditions]:-} == "${value[km02_security_conditions]:-}" ]] || blocked 'risk acceptance security conditions mismatch'
+    [[ ${risk_value[mission]:-} == "${value[mission]:-}" ]] || blocked 'risk acceptance mission mismatch'
+    [[ ${risk_value[approved_by]:-} != '' && ${risk_value[approved_at]:-} != '' ]] || blocked 'risk acceptance approver/date missing'
+  fi
+  IFS=',' read -r -a receipt_roles <<< "${value[activated_roles]}"
+  declare -A receipt_seen
+  has_candidate=0
+  for receipt_role in "${receipt_roles[@]}"; do
+    [[ -n "$receipt_role" ]] || blocked 'empty activated role'
+    [[ -z "${receipt_seen[$receipt_role]+x}" ]] || blocked "duplicate activated role: $receipt_role"
+    receipt=""; receipt_count=0
+    IFS=',' read -r -a receipt_entries <<< "${value[agent_receipts]}"
+    for entry in "${receipt_entries[@]}"; do
+      if [[ "$entry" == "$receipt_role:"* ]]; then receipt="$entry"; receipt_count=$((receipt_count + 1)); fi
+    done
+    [[ -n "$receipt" ]] || blocked "missing knowledge receipt: $receipt_role"
+    [[ $receipt_count -eq 1 ]] || blocked "duplicate knowledge receipt: $receipt_role"
+    IFS=':' read -r _ receipt_outcome receipt_use receipt_contribution receipt_reason extra <<< "$receipt"
+    [[ -n "$receipt_outcome" && -n "$receipt_use" && -n "$receipt_contribution" && -n "$receipt_reason" && -z "${extra:-}" ]] || blocked "incomplete knowledge receipt: $receipt_role"
+    case "$receipt_outcome" in RECEIVED|NO_MATCH|UNAVAILABLE) ;; *) blocked "invalid receipt outcome: $receipt_role" ;; esac
+    case "$receipt_contribution" in CANDIDATE) has_candidate=1 ;; NONE_JUSTIFIED|NOT_APPLICABLE) ;; *) blocked "invalid contribution decision: $receipt_role" ;; esac
+    receipt_seen[$receipt_role]=1
+  done
+  for entry in "${receipt_entries[@]}"; do
+    role_key=${entry%%:*}
+    [[ -n "${receipt_seen[$role_key]+x}" ]] || blocked "receipt role is not activated: $role_key"
+  done
+fi
+
+[[ -f "$repo/${value[selected_skill]}" ]] || blocked "selected skill is missing: ${value[selected_skill]}"
+if [[ ${value[manifest_version]} == 1 ]]; then
 role_file="$repo/.codex/agents/${value[selected_role]}.toml"
 [[ -f "$role_file" ]] || blocked "selected role profile is missing: ${value[selected_role]}"
-[[ -f "$repo/${value[selected_skill]}" ]] || blocked "selected skill is missing: ${value[selected_skill]}"
 case ",${value[knowledge_used_by]}," in
   *,${value[selected_role]},*) ;;
   *) blocked 'selected role is not recorded as a knowledge consumer' ;;
 esac
 rg -Fq "model = \"${value[selected_model]}\"" "$role_file" || blocked 'selected model does not match the role profile'
 rg -Fq "model_reasoning_effort = \"${value[selected_effort]}\"" "$role_file" || blocked 'selected effort does not match the role profile'
+fi
 
 case ${value[graphify_decision]} in
   NOT_NEEDED)
@@ -79,12 +162,24 @@ case ${value[graphify_decision]} in
   *) blocked 'invalid Graphify decision' ;;
 esac
 
-[[ ${value[km03_status]} == SEALED ]] || blocked 'KM-03 candidate is not sealed after validation'
+if [[ ${value[manifest_version]} == 1 ]]; then
+  [[ ${value[km03_status]} == SEALED ]] || blocked 'KM-03 candidate is not sealed after validation'
+else
+  if [[ $has_candidate -eq 1 ]]; then
+    [[ ${value[km03_status]} == SEALED ]] || blocked 'KM-03 candidate is not sealed after validation'
+  else
+    [[ ${value[km03_status]} == NONE_JUSTIFIED ]] || blocked 'no-candidate mission must declare NONE_JUSTIFIED'
+  fi
+fi
 [[ ${value[human_validation]} != PENDING ]] || blocked 'KM-03 validation is still pending'
 [[ ${value[metrics_status]} == COLLECTED ]] || blocked 'available metrics were not collected'
 [[ ${value[km02_status]} == BLOCKED ]] || blocked 'KM-02 must remain BLOCKED without effective isolation evidence'
 [[ ${value[g0_status]} == PASS && ${value[g1_status]} == PASS ]] || blocked 'G0 and G1 must be PASS for this integration scenario'
-[[ ${value[g5_status]} == BLOCKED:* ]] || blocked 'scenario must not imply delivery G5'
+if [[ ${value[manifest_version]} == 1 ]]; then
+  [[ ${value[g5_status]} == BLOCKED:* ]] || blocked 'scenario must not imply delivery G5'
+else
+  case ${value[g5_status]} in READY|PASS|BLOCKED:*) ;; *) blocked 'invalid v2 G5 status' ;; esac
+fi
 
 printf 'PASS: knowledge-loop manifest task=%s pipeline=%s wiki=%s graphify=%s km03=%s km02=%s\n' \
   "${value[task_id]}" "${value[pipeline]}" "${value[wiki_topic]}" \

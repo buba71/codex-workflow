@@ -7,7 +7,7 @@
 - La restauration dépend de l’accessibilité des remotes privés et de la disponibilité des sauvegardes du hub et de `agent-memory`.
 - Le lint peut produire `inbox/.processed/` localement ; cet artefact doit rester hors publication.
 - Le helper de migration n’est pas une synchronisation récurrente et contient des chemins/opérations dépendants de l’environnement opérateur.
-- **KM-02 — isolation technique :** `BLOCKED` pour le sous-agent natif `codex exec` testé : il n'hérite pas de l'allowlist filesystem et peut encore lire un wiki client par chemin explicite. Le contrat runtime-neutre bloque toute mission exigeant `filesystem_isolation` sans attestation d'infrastructure ; la preuve et l’addendum sont conservés dans `docs/evidence/km-02/`.
+- **KM-02 — isolation technique :** reste `BLOCKED` pour le sous-agent natif `codex exec` testé : il n'hérite pas de l'allowlist filesystem et peut encore lire un wiki client par chemin explicite. Toute mission exigeant contractuellement `filesystem_isolation` reste bloquée sans attestation d'infrastructure. Une mission qui ne l’exige pas ne peut continuer qu’avec acceptation humaine persistante au niveau projet, et chaque mission doit référencer l’acceptation applicable. Cette règle autorise explicitement le risque résiduel, sans prouver ni simuler d’isolation technique. La preuve et l’addendum historiques sont conservés dans `docs/evidence/km-02/`.
 - **SF-04 — runtime abstraction :** `BLOCKED`. Le contrat et l'adaptateur
   valident les champs déclarés et les preuves fournies, mais le dépôt ne peut
   pas authentifier cryptographiquement l'identité ni l'indépendance d'un

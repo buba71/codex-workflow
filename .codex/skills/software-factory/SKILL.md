@@ -25,6 +25,16 @@ selected pipeline.
 
 Record G0 as `PASS`, `FAIL`, `BLOCKED`, `NOT_RUN` or justified `NOT_APPLICABLE`. Never infer a gate result from instructions or intent.
 
+At G0, the Knowledge Curator makes one targeted lookup against the project's
+allowlisted knowledge topics and records `CONSULTED`, `NO_MATCH` or
+`UNAVAILABLE`. Transmit the sourced result or truthful degraded outcome to each
+activated agent, and retain a receipt and contribution decision for every role.
+Knowledge policy is not filesystem isolation. If KM-02 isolation is
+contractually required, an unattested runtime remains blocked. Otherwise a
+mission may proceed only under a current, human-approved project risk
+acceptance whose scope and security conditions match the mission; record its
+reference in the mission evidence.
+
 ## 3. Route and delegate
 
 - Select only the minimum useful capabilities from the pipeline catalogue and agent profiles.
@@ -44,7 +54,7 @@ Follow the existing procedures in [`docs/codex-workflow.md`](../../../docs/codex
 - G4 is an independent review of the actual diff when required by risk or pipeline.
 - G5 requires every required preceding gate to be `PASS`, requires the adapter's deterministic preflight to confirm every configured permanent deliverable exists, and requires human acceptance before delivery, publication or knowledge capture.
 
-Use `N/A` only for unavailable metric measurements, with a reason. Use `NOT_APPLICABLE` only for gates that genuinely do not apply, with a reason. Do not commit, push, publish or deploy without explicit authorization.
+Use `N/A` only for unavailable metric measurements, with a reason. Use `NOT_APPLICABLE` only for gates that genuinely do not apply, with a reason. A candidate or sealed checkpoint never implies publication: promotion requires final G5 human validation and separate write authorization. Do not commit, push, publish or deploy without explicit authorization.
 
 ## 5. Handoff
 

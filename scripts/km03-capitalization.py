@@ -275,17 +275,39 @@ def promote(args: argparse.Namespace) -> None:
         fail(f"invalid checkpoint: {exc}")
     if checkpoint_data.get("status") != "SEALED":
         fail("checkpoint is not SEALED")
+    if checkpoint_data.get("publication") != "FORBIDDEN":
+        fail("checkpoint publication must remain FORBIDDEN")
+    if not args.g5_proof or not args.write_auth:
+        fail("promotion requires G5 proof and scoped write authorization evidence")
+    g5_proof = Path(args.g5_proof).resolve()
+    write_auth = Path(args.write_auth).resolve()
+    if not g5_proof.is_file() or not write_auth.is_file():
+        fail("promotion proof or write authorization does not exist")
+    g5_lines = g5_proof.read_text(encoding="utf-8").splitlines()
+    auth_lines = write_auth.read_text(encoding="utf-8").splitlines()
+    if "gate=G5" not in g5_lines or "result=PASS" not in g5_lines or "human_validation=APPROVED" not in g5_lines or "g5_final_status=PASS" not in g5_lines:
+        fail("G5 proof is not a final PASS")
+    checkpoint_digest = hashlib.sha256(checkpoint_path.read_bytes()).hexdigest()
+    if f"checkpoint_sha256={checkpoint_digest}" not in g5_lines:
+        fail("G5 proof is not bound to this checkpoint")
+    proof = dict(line.split("=", 1) for line in g5_lines if "=" in line)
+    auth = dict(line.split("=", 1) for line in auth_lines if "=" in line)
+    if auth.get("status") != "APPROVED" or auth.get("scope") not in {"engineering", "agentic-engineering"} or not auth.get("approved_by") or not auth.get("approved_at"):
+        fail("write authorization is not approved for an allowlisted scope")
+    identity_fields = ("task_id", "repo_root", "mission", "checkpoint_sha256")
+    if any(not proof.get(field) or not auth.get(field) or proof.get(field) != auth.get(field) for field in identity_fields):
+        fail("G5 proof and write authorization identities do not match")
+    if auth.get("checkpoint_sha256") != checkpoint_digest or not auth.get("mission"):
+        fail("write authorization is not bound to this checkpoint and mission")
+    if not proof.get("task_id") or not proof.get("repo_root"):
+        fail("G5 proof lacks task and repository identity")
     entries = checkpoint_data.get("candidates")
     if not isinstance(entries, list) or not entries:
         fail("SEALED checkpoint has no candidates")
     checkpoint_id = args.checkpoint_id or checkpoint_path.parent.name.upper()
-    if checkpoint_id != "PILOT-01":
-        fail(f"unsupported checkpoint: {checkpoint_id}")
+    if not checkpoint_id:
+        fail("promotion requires a checkpoint identifier")
 
-    compiled = wiki / "wiki" / "concepts"
-    compiled.mkdir(parents=True, exist_ok=True)
-    raw_notes = wiki / "raw" / "notes"
-    raw_notes.mkdir(parents=True, exist_ok=True)
     existing: dict[str, Path] = {}
     for article in wiki_articles(wiki):
         fingerprint = frontmatter_value(article, "fingerprint")
@@ -294,7 +316,47 @@ def promote(args: argparse.Namespace) -> None:
                 fail(f"duplicate fingerprint already exists: {fingerprint}")
             existing[fingerprint] = article
 
-    checkpoint_sha256 = hashlib.sha256(checkpoint_path.read_bytes()).hexdigest()
+    # Validate every entry and all output paths before creating any Wiki file.
+    planned_paths: set[Path] = set()
+    checkpoint_fingerprints: set[str] = set()
+    for entry in entries:
+        if not isinstance(entry, dict) or not entry.get("file") or not entry.get("sha256"):
+            fail("checkpoint candidate entry is incomplete")
+        candidate_path = (candidates_root / str(entry["file"])).resolve()
+        try:
+            candidate_path.relative_to(candidates_root)
+        except ValueError:
+            fail(f"candidate escapes checkpoint directory: {entry['file']}")
+        if not candidate_path.is_file() or hashlib.sha256(candidate_path.read_bytes()).hexdigest() != entry["sha256"]:
+            fail(f"checkpoint candidate hash or file mismatch: {entry['file']}")
+        candidate = load_candidate(candidate_path)
+        lint_candidate(candidate_path, candidate)
+        if candidate.get("status") != "APPROVED":
+            fail(f"checkpoint candidate is not APPROVED: {entry['file']}")
+        scope = str(candidate.get("scope", ""))
+        if scope not in {"engineering", "agentic-engineering"} or auth.get("scope") != scope:
+            fail("candidate scope does not match scoped write authorization")
+        provenance = candidate.get("provenance")
+        if not isinstance(provenance, dict):
+            fail(f"candidate provenance is invalid: {entry['file']}")
+        fingerprint = str(candidate["fingerprint"])
+        if fingerprint in checkpoint_fingerprints:
+            fail(f"duplicate fingerprint in checkpoint: {entry['file']}")
+        checkpoint_fingerprints.add(fingerprint)
+        if fingerprint in existing:
+            continue
+        article_path = wiki / "wiki" / "concepts" / f"{slugify(str(candidate['title']))}.md"
+        raw_path = wiki / "raw" / "notes" / f"{slugify(str(candidate['title']))}.md"
+        if article_path.exists() or raw_path.exists() or article_path in planned_paths or raw_path in planned_paths:
+            fail(f"article path collision: {article_path}")
+        planned_paths.update((article_path, raw_path))
+
+    compiled = wiki / "wiki" / "concepts"
+    compiled.mkdir(parents=True, exist_ok=True)
+    raw_notes = wiki / "raw" / "notes"
+    raw_notes.mkdir(parents=True, exist_ok=True)
+
+    checkpoint_sha256 = checkpoint_digest
     promoted = 0
     deduplicated = 0
     for entry in entries:
@@ -314,6 +376,11 @@ def promote(args: argparse.Namespace) -> None:
         lint_candidate(candidate_path, candidate)
         if candidate.get("status") != "APPROVED":
             fail(f"checkpoint candidate is not APPROVED: {entry['file']}")
+        scope = str(candidate.get("scope", ""))
+        if scope not in {"engineering", "agentic-engineering"}:
+            fail(f"candidate scope is not an allowlisted global topic: {scope}")
+        if auth.get("scope") != scope:
+            fail("write authorization scope does not match candidate scope")
         fingerprint = str(candidate["fingerprint"])
         if fingerprint in existing:
             print(f"DEDUPLICATED: {entry['file']}")
@@ -332,7 +399,7 @@ def promote(args: argparse.Namespace) -> None:
             f"title: {candidate['title']}\n"
             "summary: Redacted approved candidate retained as immutable test input\n"
             "type: notes\n"
-            "tags: [pilot-01, approved-candidate]\n"
+            f"tags: [{scope}, approved-candidate]\n"
             f"ingested: {today}\n"
             f"source: raw/notes/{raw_note.name}\n"
             "kind: approved-candidate\n"
@@ -346,11 +413,11 @@ def promote(args: argparse.Namespace) -> None:
         article.write_text(
             "---\n"
             f"title: {candidate['title']}\n"
-            "summary: Approved PILOT-01 knowledge for supervised reuse\n"
+            f"summary: Approved {scope} knowledge for supervised reuse\n"
             "category: concept\n"
             f"created: {today}\n"
             f"updated: {today}\n"
-            "tags: [engineering, pilot-01, supervised-promotion]\n"
+            f"tags: [{scope}, supervised-promotion]\n"
             "confidence: medium\n"
             "volatility: warm\n"
             f"checkpoint: {checkpoint_id}\n"
@@ -428,6 +495,8 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--candidates", required=True)
     p.add_argument("--wiki", required=True)
     p.add_argument("--checkpoint-id")
+    p.add_argument("--g5-proof")
+    p.add_argument("--write-auth")
     p.set_defaults(function=promote)
     p = sub.add_parser("query")
     p.add_argument("--wiki", required=True)
