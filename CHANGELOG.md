@@ -2,7 +2,31 @@
 
 Toutes les évolutions notables de la Software Factory sont documentées ici.
 
-## [1.1.1] — Unreleased
+## [1.2.0] — 2026-12-26
+
+### Ajouts
+
+- Espace opérationnel projet configurable, repo-relatif et ignoré par Git, pour
+  les plans internes de mission et les preuves G0–G5. Les livrables techniques
+  restent dans les chemins versionnés du projet.
+- Baseline G0 lié par empreinte pour les changements hors scope; G5
+  bloque les changements métier apparus hors du scope déclaré.
+- Procédure de migration v1.1.1 et de synchronisation manuelle reproductible par
+  tag et commit, sans chemin de machine ni installateur ajouté.
+
+### Compatibilité
+
+- Les preuves et intégrations historiques v1.1.1 restent exploitables et ne sont
+  ni déplacées ni réécrites. Les entrées natives de découverte runtime et les
+  profils d’agents sont conservés lorsqu’ils sont requis.
+
+### Limites
+
+- La découverte et l’installation de Skills restent propres au runtime; aucun
+  mécanisme universel de découverte n’est introduit. KM-02 et SF-04 ne changent
+  pas de statut ou d’applicabilité.
+
+## [1.1.1]
 
 ### Correctifs
 

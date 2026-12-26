@@ -33,6 +33,7 @@ forbidden when any required gate is not `PASS`.
 ## codex-workflow consumer profile
 
 For this repository, the local Project Adapter allows only the transversal topics `engineering` and `agentic-engineering`. The hub is resolved from the user-local LLM Wiki configuration; its personal filesystem path is never versioned here.
+Factory operational root: `.software-factory/` (repository-relative; mission plans and internal evidence are local operational records).
 
 - Read access: orchestrator only at G0, targeted to approximately 1,000 tokens and sourced; only allowlisted transversal topics are queried.
 - Write access: no normal task writes; the orchestrator may prepare or publish a candidate only after G3/G4 evidence and explicit human validation at G5.
@@ -73,7 +74,7 @@ The consuming project defines the actual technical surfaces, commands and archit
 
 - Product Analyst may create or update the approved PRD or functional artifact.
 - User stories and verifiable acceptance criteria belong in the functional artifact or work item used by the project.
-- Standard and Complex work requires a versioned plan under `docs/plans/` with the eight sections defined by the workflow.
+- Standard and Complex work requires a Factory mission plan with the eight workflow sections under the configured operational root (default `.software-factory/missions/<task-id>/`). Product technical plans remain versioned under the project's documented `docs/plans/` path; historical plans are not moved.
 - Software Architect creates proposed ADRs only when a decision materially structures architecture, contracts or long-term operations.
 - An ADR becomes accepted only after explicit user validation.
 

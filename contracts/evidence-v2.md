@@ -3,6 +3,31 @@
 New evidence records may add these fields to the historical SF-01/SF-02 manifest;
 existing records remain valid and are not rewritten.
 
+## Factory operational artifacts
+
+New manifest v2 missions may declare `operations_root=.software-factory` (or
+another repository-relative adapter value). The root must be confined to the
+repository and is reserved for mission plans, manifests, gate evidence,
+Knowledge Loop receipts, handoffs and runtime artifacts. Technical project
+deliverables remain outside this root. The root is an operational boundary, not
+an access-control or filesystem-isolation guarantee.
+
+Historical v1 and v1.1.x manifests without `operations_root` remain valid under
+their existing paths and are not rewritten. A gate invocation that supplies an
+operations root must reject absolute paths, traversal, repository root, symlink
+escape and technical scope paths inside the operational root.
+
+For new v2 missions that supply `operations_root`, the G0 proof references a
+`status-baseline` snapshot and its SHA-256. Capture it with
+`scripts/sf-agent-gate.sh status-baseline --repo ROOT --operations-root PATH`
+before implementation. It records tracked worktree changes and nonignored
+untracked files outside the operations root. G5 verifies the snapshot hash,
+compares current state outside the operations root, and permits differences only
+for paths declared in the technical scope; those paths are checked by the
+ordinary G4/G5 content fingerprint. Missing or altered baselines block G5.
+Operational files must be Git-ignored and none may be tracked. Historical v1.1.x
+missions without an operational root retain their previous scope-check behavior.
+
 ```text
 runtime_kind=<adapter identity>
 runtime_id=<runtime execution identifier>

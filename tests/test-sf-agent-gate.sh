@@ -528,4 +528,115 @@ sed -i 's/^agents_version_g1=1$/agents_version_g1=2/' "$TMP/repo/manifest.txt"
 printf '%s\n' 'agent_change=remove|backend|obsolete|requalified|PENDING' >> "$TMP/repo/manifest.txt"
 expect_blocked_reason 'required role removal lacks human approval' "$GATE" g5 --repo "$TMP/repo" --remote https://example.invalid/factory.git --branch main --upstream origin/main --workspace persistent --manifest "$TMP/repo/manifest.txt" --deliverable deliverable.md --scope-path implementation.txt
 
+# v1.2 operational-root boundary: mission evidence is local to the configured
+# root, while the technical scope remains outside it. Historical manifests keep
+# their v1 behavior when no operational root is supplied.
+write_manifest
+mkdir -p "$TMP/repo/.software-factory/missions/sf-test"
+printf '/.software-factory/\n' > "$TMP/repo/.gitignore"
+for path in "$TMP/repo"/evidence-*.txt "$TMP/repo"/gate-proof-*.txt; do
+  cp "$path" "$TMP/repo/.software-factory/missions/sf-test/$(basename "$path")"
+done
+sed -i 's/^runtime_id=/delegation_id=/' "$TMP/repo/.software-factory/missions/sf-test"/evidence-*.txt "$TMP/repo/.software-factory/missions/sf-test"/gate-proof-*.txt
+cp "$TMP/repo/knowledge-v2.txt" "$TMP/repo/.software-factory/missions/sf-test/knowledge-v2.txt"
+sed -i 's|:\(evidence-[^:]*\.txt\):|:.software-factory/missions/sf-test/\1:|g' "$TMP/repo/.software-factory/missions/sf-test/knowledge-v2.txt"
+printf 'knowledge_manifest=%s\n' "$TMP/repo/.software-factory/missions/sf-test/knowledge-v2.txt" >> "$TMP/repo/.software-factory/missions/sf-test/gate-proof-g0.txt"
+sed \
+  -e 's/^manifest_version=1$/manifest_version=2/' \
+  -e 's/^implementation_owner=/implementation_delegation_id=/' \
+  -e 's/^qa_owner=/qa_delegation_id=/' \
+  -e 's/^reviewer_runtime_id=/reviewer_delegation_id=/' \
+  -e 's/^runtime_id=/delegation_id=/' \
+  -e 's|^g3_transition_evidence=.*|g3_transition_evidence='$TMP'/repo/.software-factory/missions/sf-test/gate-proof-g3.txt|' \
+  -e 's|^gate_evidence_g\([0-4]\)=.*|gate_evidence_g\1='$TMP'/repo/.software-factory/missions/sf-test/gate-proof-g\1.txt|' \
+  -e 's|\(/evidence-[^|]*\.txt\)|/\.software-factory/missions/sf-test\1|' \
+  -e 's|^activation=\([^|]*\)|activation=\1|' \
+  -e '$aknowledge_manifest='$TMP'/repo/.software-factory/missions/sf-test/knowledge-v2.txt' \
+  -e '$aoperations_root=.software-factory/missions/sf-test' \
+  "$TMP/repo/manifest.txt" > "$TMP/repo/.software-factory/missions/sf-test/manifest.txt"
+sed -i \
+  -e 's/^delegation_id=/delegation_id=/' \
+  -e 's|^knowledge_manifest=.*|knowledge_manifest='$TMP'/repo/.software-factory/missions/sf-test/knowledge-v2.txt|' \
+  "$TMP/repo/.software-factory/missions/sf-test/manifest.txt"
+sed -i 's|^knowledge_manifest=.*|knowledge_manifest='"$TMP"'/repo/.software-factory/missions/sf-test/knowledge-v2.txt|' \
+  "$TMP/repo/.software-factory/missions/sf-test/manifest.txt"
+sed -i "s|$TMP/repo/evidence-|$TMP/repo/.software-factory/missions/sf-test/evidence-|g" \
+  "$TMP/repo/.software-factory/missions/sf-test/manifest.txt"
+GATE_BASELINE="$TMP/repo/.software-factory/missions/sf-test/status-baseline.txt"
+"$GATE" status-baseline --repo "$TMP/repo" --operations-root .software-factory/missions/sf-test > "$GATE_BASELINE"
+printf 'status_baseline=%s\n' "$GATE_BASELINE" >> "$TMP/repo/.software-factory/missions/sf-test/gate-proof-g0.txt"
+printf 'status_baseline_sha256=%s\n' "$(sha256sum "$GATE_BASELINE" | awk '{print $1}')" >> "$TMP/repo/.software-factory/missions/sf-test/gate-proof-g0.txt"
+non_scope_digest="$({
+  while IFS= read -r path; do
+    [ -n "$path" ] || continue
+    case "$path" in implementation.txt|.software-factory/missions/sf-test/*) continue ;; esac
+    index_hash="$(git -C "$TMP/repo" rev-parse ":$path" 2>/dev/null || printf absent)"
+    worktree_hash="$(git -C "$TMP/repo" hash-object --no-filters -- "$path" 2>/dev/null || printf absent)"
+    printf 'tracked|%s|index=%s|worktree=%s\n' "$path" "$index_hash" "$worktree_hash"
+  done < <(git -C "$TMP/repo" diff --name-only HEAD)
+  while IFS= read -r path; do
+    [ -n "$path" ] || continue
+    case "$path" in implementation.txt|.software-factory/missions/sf-test/*) continue ;; esac
+    worktree_hash="$(git -C "$TMP/repo" hash-object --no-filters -- "$path" 2>/dev/null || printf absent)"
+    printf 'untracked|%s|index=absent|worktree=%s\n' "$path" "$worktree_hash"
+  done < <(git -C "$TMP/repo" ls-files --others --exclude-standard)
+} | LC_ALL=C sort | sha256sum | awk '{print $1}')"
+printf 'non_scope_status_digest=%s\n' "$non_scope_digest" >> "$TMP/repo/.software-factory/missions/sf-test/gate-proof-g0.txt"
+expect_pass "$GATE" g5 --repo "$TMP/repo" --remote https://example.invalid/factory.git --branch main --upstream origin/main --workspace persistent \
+  --manifest "$TMP/repo/.software-factory/missions/sf-test/manifest.txt" --operations-root .software-factory/missions/sf-test \
+  --deliverable deliverable.md --scope-path implementation.txt
+printf 'local operational record\n' > "$TMP/repo/.software-factory/missions/sf-test/local-record.txt"
+expect_pass "$GATE" g5 --repo "$TMP/repo" --remote https://example.invalid/factory.git --branch main --upstream origin/main --workspace persistent \
+  --manifest "$TMP/repo/.software-factory/missions/sf-test/manifest.txt" --operations-root .software-factory/missions/sf-test \
+  --deliverable deliverable.md --scope-path implementation.txt
+
+# Relative manifest/evidence paths are anchored at the repository, not the caller's CWD.
+relative_root=.software-factory/missions/sf-test-relative
+cp -R "$TMP/repo/.software-factory/missions/sf-test" "$TMP/repo/$relative_root"
+for path in "$TMP/repo/$relative_root"/*; do
+  sed -i "s|$TMP/repo/.software-factory/missions/sf-test/|$relative_root/|g" "$path"
+done
+sed -i "s|^knowledge_manifest=.*|knowledge_manifest=$TMP/repo/$relative_root/knowledge-v2.txt|" "$TMP/repo/$relative_root/gate-proof-g0.txt"
+sed -i "s|^operations_root=.*|operations_root=$relative_root|" "$TMP/repo/$relative_root/manifest.txt"
+(
+  cd "$TMP"
+  expect_pass "$GATE" g5 --repo "$TMP/repo" --remote https://example.invalid/factory.git --branch main --upstream origin/main --workspace persistent \
+    --manifest "$relative_root/manifest.txt" --operations-root "$relative_root" \
+    --deliverable deliverable.md --scope-path implementation.txt
+)
+
+printf '%s\n' 'out-of-scope mutation' > "$TMP/repo/out-of-scope.txt"
+expect_blocked_reason 'non-scope status changed since G0' "$GATE" g5 --repo "$TMP/repo" --remote https://example.invalid/factory.git --branch main --upstream origin/main --workspace persistent \
+  --manifest "$TMP/repo/.software-factory/missions/sf-test/manifest.txt" --operations-root .software-factory/missions/sf-test \
+  --deliverable deliverable.md --scope-path implementation.txt
+printf '%s\n' 'tracked out-of-scope mutation' > "$TMP/repo/out-of-scope-tracked.txt"
+git -C "$TMP/repo" add out-of-scope-tracked.txt
+expect_blocked_reason 'non-scope status changed since G0' "$GATE" g5 --repo "$TMP/repo" --remote https://example.invalid/factory.git --branch main --upstream origin/main --workspace persistent \
+  --manifest "$TMP/repo/.software-factory/missions/sf-test/manifest.txt" --operations-root .software-factory/missions/sf-test \
+  --deliverable deliverable.md --scope-path implementation.txt
+
+# Invalid operational roots and evidence outside the boundary fail closed.
+expect_blocked_reason 'operations root must be repository-relative' "$GATE" g5 --repo "$TMP/repo" --remote https://example.invalid/factory.git --branch main --upstream origin/main --workspace persistent \
+  --manifest "$TMP/repo/.software-factory/missions/sf-test/manifest.txt" --operations-root /tmp/ops --deliverable deliverable.md --scope-path implementation.txt
+expect_blocked_reason 'operations root must remain within repository root' "$GATE" g5 --repo "$TMP/repo" --remote https://example.invalid/factory.git --branch main --upstream origin/main --workspace persistent \
+  --manifest "$TMP/repo/.software-factory/missions/sf-test/manifest.txt" --operations-root ../ops --deliverable deliverable.md --scope-path implementation.txt
+ln -s "$TMP" "$TMP/repo/ops-link"
+expect_blocked_reason 'operations root must remain within repository root' "$GATE" g5 --repo "$TMP/repo" --remote https://example.invalid/factory.git --branch main --upstream origin/main --workspace persistent \
+  --manifest "$TMP/repo/.software-factory/missions/sf-test/manifest.txt" --operations-root ops-link --deliverable deliverable.md --scope-path implementation.txt
+cp "$TMP/repo/.software-factory/missions/sf-test/manifest.txt" "$TMP/repo/.software-factory/missions/sf-test/manifest.ops-outside.txt"
+sed -i 's|^gate_evidence_g4=.*|gate_evidence_g4='$TMP'/repo/gate-proof-g4.txt|' "$TMP/repo/.software-factory/missions/sf-test/manifest.ops-outside.txt"
+expect_blocked_reason 'mission evidence must reside under operations root' "$GATE" g5 --repo "$TMP/repo" --remote https://example.invalid/factory.git --branch main --upstream origin/main --workspace persistent \
+  --manifest "$TMP/repo/.software-factory/missions/sf-test/manifest.ops-outside.txt" --operations-root .software-factory/missions/sf-test --deliverable deliverable.md --scope-path implementation.txt
+
+# A clean project has a valid empty baseline.
+git init -q "$TMP/clean-repo"
+git -C "$TMP/clean-repo" config user.email test@example.invalid
+git -C "$TMP/clean-repo" config user.name test
+printf '/.software-factory/\n' > "$TMP/clean-repo/.gitignore"
+printf 'base\n' > "$TMP/clean-repo/base.txt"
+git -C "$TMP/clean-repo" add .gitignore base.txt
+git -C "$TMP/clean-repo" commit -qm initial
+"$GATE" status-baseline --repo "$TMP/clean-repo" --operations-root .software-factory > "$TMP/empty-baseline.txt"
+[ ! -s "$TMP/empty-baseline.txt" ] || fail 'clean status baseline must be empty'
+
 printf 'PASS: SF-01/SF-02 red scenarios are wired\n'

@@ -11,6 +11,9 @@ Thumbs.db
 # Local session state
 .superpowers/
 
+# Software Factory operational mission state (plans, gates, receipts and runtime artifacts)
+/.software-factory/
+
 # Generated analysis and Python artifacts
 graphify-out/
 __pycache__/
