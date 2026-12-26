@@ -6,7 +6,8 @@ usage() {
 usage: sf-agent-gate.sh verify-gate --manifest FILE --repo ROOT --gate G0|G1|G2|G3|G4 [--scope-path PATH ...]
        sf-agent-gate.sh g5 --repo PATH --remote URL --branch NAME --upstream REF
   --workspace persistent|temporary --manifest PATH --scope-path PATH
-  [--deliverable PATH ...]
+  [--deliverable PATH ...] [--operations-root PATH]
+       sf-agent-gate.sh status-baseline --repo PATH --operations-root PATH
 EOF
   exit 2
 }
@@ -18,19 +19,60 @@ blocked() {
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 
+if [ "${1:-}" = status-baseline ]; then
+  shift
+  repo=''; operations_root=''
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --repo|--operations-root)
+        [ "$#" -ge 2 ] || usage
+        if [ "$1" = --repo ]; then repo="$2"; else operations_root="$2"; fi
+        shift 2 ;;
+      *) usage ;;
+    esac
+  done
+  [ -n "$repo" ] && [ -n "$operations_root" ] || usage
+  repo_root="$(git -C "$repo" rev-parse --show-toplevel 2>/dev/null)" || blocked 'not a Git repository'
+  repo_root="$(cd -- "$repo_root" && pwd -P)"
+  case "$operations_root" in /*|*/../*|../*|*"/..") blocked 'operations root must be repository-relative' ;; esac
+  operations_absolute="$(realpath -m -- "$repo_root/$operations_root")"
+  case "$operations_absolute" in "$repo_root"/*) ;; *) blocked 'operations root must remain within repository root' ;; esac
+  operations_relative="${operations_absolute#"$repo_root"/}"
+  if [ -e "$repo_root/$operations_root" ] || [ -L "$repo_root/$operations_root" ]; then
+    [ "$(cd -- "$repo_root/$operations_root" 2>/dev/null && pwd -P)" = "$operations_absolute" ] || blocked 'operations root must not escape through a symlink'
+  fi
+  git -C "$repo_root" ls-files -- "$operations_relative" | grep -q . && blocked 'operations root contains tracked files'
+  git -C "$repo_root" check-ignore -q -- "$operations_relative/.sf-ignore-probe" || blocked 'operations root is not ignored by Git'
+  while IFS= read -r path; do
+    [ -n "$path" ] || continue
+    case "$path" in "$operations_relative"|"$operations_relative"/*) continue ;; esac
+    index_hash="$(git -C "$repo_root" rev-parse ":$path" 2>/dev/null || printf absent)"
+    worktree_hash="$(git -C "$repo_root" hash-object --no-filters -- "$path" 2>/dev/null || printf absent)"
+    printf 'tracked|%s|index=%s|worktree=%s\n' "$path" "$index_hash" "$worktree_hash"
+  done < <(git -C "$repo_root" diff --name-only HEAD)
+  while IFS= read -r path; do
+    [ -n "$path" ] || continue
+    case "$path" in "$operations_relative"|"$operations_relative"/*) continue ;; esac
+    worktree_hash="$(git -C "$repo_root" hash-object --no-filters -- "$path" 2>/dev/null || printf absent)"
+    printf 'untracked|%s|index=absent|worktree=%s\n' "$path" "$worktree_hash"
+  done < <(git -C "$repo_root" ls-files --others --exclude-standard)
+  exit 0
+fi
+
 # Incremental gate check. Gate owners record evidence, then this command checks
 # its mission binding before work advances. G5 still consolidates every gate and
 # performs the full applicability, ownership, deliverable and freshness checks.
 if [ "${1:-}" = verify-gate ]; then
   shift
-  manifest=''; repo=''; gate=''; scope_paths=()
+  manifest=''; repo=''; gate=''; scope_paths=(); operations_root=''
   while [ "$#" -gt 0 ]; do
     case "$1" in
-      --manifest|--repo|--gate|--scope-path)
+      --manifest|--repo|--gate|--scope-path|--operations-root)
         [ "$#" -ge 2 ] || usage
         case "$1" in
           --manifest) manifest="$2" ;; --repo) repo="$2" ;; --gate) gate="$2" ;;
           --scope-path) scope_paths+=("$2") ;;
+          --operations-root) operations_root="$2" ;;
         esac
         shift 2
         ;;
@@ -198,17 +240,18 @@ fi
 
 [ "${1:-}" = g5 ] || usage
 shift
-repo=''; remote=''; branch=''; upstream=''; workspace=''; manifest=''
+repo=''; remote=''; branch=''; upstream=''; workspace=''; manifest=''; operations_root=''
 deliverables=(); scope_paths=()
 while [ "$#" -gt 0 ]; do
   case "$1" in
-    --repo|--remote|--branch|--upstream|--workspace|--manifest|--deliverable|--scope-path)
+    --repo|--remote|--branch|--upstream|--workspace|--manifest|--deliverable|--scope-path|--operations-root)
       [ "$#" -ge 2 ] || usage
       case "$1" in
         --repo) repo="$2" ;; --remote) remote="$2" ;; --branch) branch="$2" ;;
         --upstream) upstream="$2" ;; --workspace) workspace="$2" ;;
         --manifest) manifest="$2" ;; --deliverable) deliverables+=("$2") ;;
         --scope-path) scope_paths+=("$2") ;;
+        --operations-root) operations_root="$2" ;;
       esac
       shift 2
       ;;
@@ -216,7 +259,6 @@ while [ "$#" -gt 0 ]; do
   esac
 done
 [ -n "$repo" ] && [ -n "$remote" ] && [ -n "$branch" ] && [ -n "$upstream" ] && [ -n "$workspace" ] && [ -n "$manifest" ] || usage
-[ -f "$manifest" ] || blocked "manifest is missing: $manifest"
 [ "${#scope_paths[@]}" -gt 0 ] || blocked 'task scope is empty'
 
 resolve_existing_path() {
@@ -234,6 +276,35 @@ repo_root="$(git -C "$repo" rev-parse --show-toplevel 2>/dev/null)" || blocked '
 repo_root="$(resolve_existing_path "$repo_root")" || blocked 'Git root cannot be resolved'
 expected_root="$(resolve_existing_path "$repo")" || blocked 'configured repository path cannot be resolved'
 [ "$repo_root" = "$expected_root" ] || blocked "unexpected Git root: expected $expected_root, got $repo_root"
+case "$manifest" in
+  /*) ;;
+  *) manifest="$repo_root/$manifest" ;;
+esac
+manifest="$(realpath -m -- "$manifest")" || blocked 'manifest path cannot be canonicalized'
+[ -f "$manifest" ] || blocked "manifest is missing: $manifest"
+
+operations_relative=''
+operations_absolute=''
+if [ -n "$operations_root" ]; then
+  case "$operations_root" in
+    /*) blocked 'operations root must be repository-relative' ;;
+  esac
+  case "/$operations_root/" in
+    */../*) blocked 'operations root must remain within repository root' ;;
+  esac
+  [ "$operations_root" != . ] || blocked 'operations root cannot be repository root'
+  operations_absolute="$(realpath -m -- "$repo_root/$operations_root")" || blocked 'operations root cannot be canonicalized'
+  case "$operations_absolute" in
+    "$repo_root"/*) operations_relative="${operations_absolute#"$repo_root"/}" ;;
+    *) blocked 'operations root must remain within repository root' ;;
+  esac
+  [ -n "$operations_relative" ] || blocked 'operations root cannot be repository root'
+  if [ -e "$repo_root/$operations_root" ] || [ -L "$repo_root/$operations_root" ]; then
+    [ "$(cd -- "$repo_root/$operations_root" 2>/dev/null && pwd -P)" = "$operations_absolute" ] || blocked 'operations root must not escape through a symlink'
+  fi
+  git -C "$repo_root" ls-files -- "$operations_relative" | grep -q . && blocked 'operations root contains tracked files'
+  git -C "$repo_root" check-ignore -q -- "$operations_relative" || blocked 'operations root is not ignored by Git'
+fi
 
 preflight_output="$({ "$SCRIPT_DIR/sf-preflight.sh" g0 --repo "$repo" --remote "$remote" --branch "$branch" --upstream "$upstream" --workspace "$workspace" --subject project; } 2>&1)" || blocked "SF-03 preflight failed: $preflight_output"
 for deliverable in "${deliverables[@]}"; do
@@ -289,6 +360,61 @@ else
   reviewer_owner_id="${value[reviewer_runtime_id]}"
 fi
 
+if [ -n "$operations_relative" ]; then
+  for path_key in gate_evidence_g0 gate_evidence_g1 gate_evidence_g2 gate_evidence_g3 gate_evidence_g4 g3_transition_evidence knowledge_manifest runtime_request runtime_result; do
+    if [ -n "${value[$path_key]:-}" ]; then
+      case "${value[$path_key]}" in
+        /*) ;;
+        *) value[$path_key]="$repo_root/${value[$path_key]}" ;;
+      esac
+    fi
+  done
+  for role in "${!activation_evidence[@]}"; do
+    case "${activation_evidence[$role]}" in
+      /*) ;;
+      *) activation_evidence[$role]="$repo_root/${activation_evidence[$role]}" ;;
+    esac
+  done
+  if [ "${value[manifest_version]}" = 2 ]; then
+    [ "${value[operations_root]:-}" = "$operations_relative" ] || blocked 'manifest operations root mismatch'
+  fi
+  manifest_absolute="$(realpath -m -- "$manifest")" || blocked 'manifest path cannot be canonicalized'
+  case "$manifest_absolute" in
+    "$operations_absolute"/*) ;;
+    *) blocked 'mission manifest must reside under operations root' ;;
+  esac
+  check_operations_path() {
+    local candidate="$1" canonical
+    [ -n "$candidate" ] || blocked 'operations evidence path is empty'
+    case "$candidate" in
+      /*) canonical="$(realpath -m -- "$candidate")" ;;
+      *) canonical="$(realpath -m -- "$repo_root/$candidate")" ;;
+    esac
+    case "$canonical" in
+      "$operations_absolute"/*) ;;
+      *) blocked 'mission evidence must reside under operations root' ;;
+    esac
+  }
+  for evidence_key in gate_evidence_g0 gate_evidence_g1 gate_evidence_g2 gate_evidence_g3 gate_evidence_g4 g3_transition_evidence; do
+    check_operations_path "${value[$evidence_key]:-}"
+  done
+  for path_key in knowledge_manifest runtime_request runtime_result; do
+    if [ -n "${value[$path_key]:-}" ]; then
+      check_operations_path "${value[$path_key]}"
+    fi
+  done
+  attestation_candidate=""
+  if [ -n "${value[gate_evidence_g4]:-}" ] && [ -f "${value[gate_evidence_g4]}" ]; then
+    attestation_candidate="$(awk -F= '$1 == "attestation_file" { print substr($0, index($0, "=") + 1); exit }' "${value[gate_evidence_g4]}")"
+    if [ -n "$attestation_candidate" ]; then
+      check_operations_path "$attestation_candidate"
+    fi
+  fi
+  for role in "${!activation_evidence[@]}"; do
+    check_operations_path "${activation_evidence[$role]}"
+  done
+fi
+
 canonicalize_scope_path() {
   local path="$1" canonical relative
   case "$path" in
@@ -309,7 +435,53 @@ canonicalize_scope_path() {
 
 for index in "${!scope_paths[@]}"; do
   scope_paths[index]="$(canonicalize_scope_path "${scope_paths[index]}")"
+  if [ -n "$operations_relative" ]; then
+    case "${scope_paths[index]}/" in
+      "$operations_relative"/*) blocked 'technical scope cannot include operations root' ;;
+    esac
+    case "$operations_relative/" in
+      "${scope_paths[index]}/"*) blocked 'technical scope cannot contain operations root' ;;
+    esac
+  fi
 done
+
+path_in_boundary() {
+  local path="$1" boundary="$2"
+  if [ "$path" = "$boundary" ]; then return 0; fi
+  case "$path" in "$boundary"/*) return 0 ;; esac
+  return 1
+}
+
+compute_non_scope_status_digest() {
+  local path index_hash worktree_hash
+  {
+    while IFS= read -r path; do
+      [ -n "$path" ] || continue
+      if [ -n "$operations_relative" ] && path_in_boundary "$path" "$operations_relative"; then continue; fi
+      for scope_path in "${scope_paths[@]}"; do
+        path_in_boundary "$path" "$scope_path" && continue 2
+      done
+      index_hash="$(git -C "$repo" rev-parse ":$path" 2>/dev/null || printf 'absent')"
+      worktree_hash="$(git -C "$repo" hash-object --no-filters -- "$path" 2>/dev/null || printf 'absent')"
+      printf 'tracked|%s|index=%s|worktree=%s\n' "$path" "$index_hash" "$worktree_hash"
+    done < <(git -C "$repo" diff --name-only HEAD)
+    while IFS= read -r path; do
+      [ -n "$path" ] || continue
+      if [ -n "$operations_relative" ] && path_in_boundary "$path" "$operations_relative"; then continue; fi
+      for scope_path in "${scope_paths[@]}"; do
+        path_in_boundary "$path" "$scope_path" && continue 2
+      done
+      worktree_hash="$(git -C "$repo" hash-object --no-filters -- "$path" 2>/dev/null || printf 'absent')"
+      printf 'untracked|%s|index=absent|worktree=%s\n' "$path" "$worktree_hash"
+    done < <(git -C "$repo" ls-files --others --exclude-standard)
+  } | LC_ALL=C sort | sha256sum | awk '{print $1}'
+}
+
+if [ -n "$operations_relative" ]; then
+  non_scope_status_digest="$(compute_non_scope_status_digest)"
+else
+  non_scope_status_digest=''
+fi
 
 required_g0="${value[required_agents_g0]:-}"; required_g1="${value[required_agents_g1]:-}"
 [ -n "$required_g0" ] && [ -n "$required_g1" ] || blocked 'required agent list is missing'
@@ -590,6 +762,28 @@ for gate in g0 g1 g2 g3 g4; do
   fi
 done
 
+if [ -n "$operations_relative" ]; then
+  baseline_path="$(awk -F= '$1 == "status_baseline" { print substr($0, index($0, "=") + 1); exit }' "${value[gate_evidence_g0]}")"
+  [ -n "$baseline_path" ] || blocked 'G0 status baseline is missing'
+  case "$baseline_path" in
+    /*) baseline_absolute="$(realpath -m -- "$baseline_path")" ;;
+    *) baseline_absolute="$(realpath -m -- "$repo_root/$baseline_path")" ;;
+  esac
+  case "$baseline_absolute" in "$operations_absolute"/*) ;; *) blocked 'status baseline must reside under operations root' ;; esac
+  [ -f "$baseline_absolute" ] && [ -r "$baseline_absolute" ] || blocked 'status baseline is missing'
+  baseline_sha="$(sha256sum "$baseline_absolute" | awk '{print $1}')"
+  recorded_baseline_sha="$(awk -F= '$1 == "status_baseline_sha256" { print substr($0, index($0, "=") + 1); exit }' "${value[gate_evidence_g0]}")"
+  [ -n "$recorded_baseline_sha" ] || blocked 'G0 status baseline digest is missing'
+  [ "$recorded_baseline_sha" = "$baseline_sha" ] || blocked 'G0 status baseline digest mismatch'
+  baseline_digest="$(while IFS= read -r line; do
+    path="${line#*|}"; path="${path%%|*}"
+    [ -n "$path" ] || continue
+    for scope_path in "${scope_paths[@]}"; do path_in_boundary "$path" "$scope_path" && continue 2; done
+    printf '%s\n' "$line"
+  done < "$baseline_absolute" | LC_ALL=C sort | sha256sum | awk '{print $1}')"
+  [ "$baseline_digest" = "$non_scope_status_digest" ] || blocked 'non-scope status changed since G0'
+fi
+
 # When a mission declares a Knowledge Loop manifest, validate it as part of G5.
 # Existing missions without knowledge obligations retain the historical gate path.
 if [ -n "${value[knowledge_manifest]:-}" ]; then
@@ -663,6 +857,9 @@ printf '%s\n' 'manifest=conformant'
 printf '%s\n' 'execution_evidence=native-or-collector-attestation-artifacts-present'
 printf '%s\n' 'technical_guarantee=Git-scope-field-and-collector-attestation-consistency'
 printf '%s\n' "content_fingerprint=$current_fingerprint"
+if [ -n "$operations_relative" ]; then
+  printf '%s\n' "non_scope_status_digest=$non_scope_status_digest"
+fi
 printf '%s\n' 'index_control=unmerged-entry-check-separate-from-content-fingerprint'
 printf '%s\n' 'limitation=runtime-authenticity-is-not-cryptographically-verifiable-by-this-repository'
 printf '%s\n' 'PASS: g5-technical'

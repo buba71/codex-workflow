@@ -52,7 +52,7 @@ required for missions that do not require that capability.
 
 Follow the existing procedures in [`docs/codex-workflow.md`](../../../docs/codex-workflow.md) and [`docs/pipelines.md`](../../../docs/pipelines.md); do not duplicate them here.
 
-- G1 is required for Standard and Complex/Sensitive work; use a versioned plan under `docs/plans/`.
+- G1 is required for Standard and Complex/Sensitive work; store the Factory mission plan under the configured Project Adapter `Factory operational root` (default `.software-factory/`). Technical plans that describe the product remain under the project's documented `docs/plans/` path. Historical v1.1.x plans remain valid where they are. Operational state is intentionally local/ignored and is not a product deliverable.
 - G2 is limited to the assigned implementation surface.
 - G3 maps acceptance criteria to reproducible evidence and separates environment blockers from defects.
 - G4 is an independent review of the actual diff when required by risk or pipeline.

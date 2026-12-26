@@ -13,6 +13,8 @@ Complete this file in the consuming project. It supplements the universal `AGENT
 - Expected repository root/remote/branch/upstream:
 - Workspace policy: persistent by default; temporary only for tests or explicit authorization
 - Permanent G5 deliverables: (paths passed to the `g5` invocation)
+- Factory operational root: `.software-factory/` (repository-relative; configure only when a different repository-relative path is required)
+- Factory release pin: (release tag + full commit; keep machine-specific resolution out of the repository)
 - Product or service context:
 
 ## Stack and architecture

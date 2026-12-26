@@ -61,7 +61,7 @@ Confirm the requested outcome, exclusions, acceptance criteria, project adapter,
 
 ### G1 — Plan
 
-Simple work uses a concise in-session mini-plan. Standard or Complex work requires a versioned plan under `docs/plans/` before implementation, with these eight sections:
+Simple work uses a concise in-session mini-plan. Standard or Complex work requires a Factory mission plan under the configured operational root (default `.software-factory/missions/<task-id>/`) before implementation, with these eight sections. Operational state is local and ignored. Plans that describe the product itself remain under the consuming project's documented `docs/plans/` path; existing historical plans are not moved:
 
 1. Context & Objective
 2. Scope & Acceptance Criteria
