@@ -75,25 +75,29 @@ else
 fi
 
 if [[ ${value[manifest_version]} == 2 ]]; then
-  [[ ${value[runtime_request]:-} != '' ]] || blocked 'runtime_request is required for manifest v2'
-  case "${value[runtime_request]}" in /*|../*|*/../*|*"/.." ) blocked 'runtime request path escapes repository' ;; esac
-  runtime_request_path="$(realpath -m -- "$repo/${value[runtime_request]}")"
-  case "$runtime_request_path" in "$repo"/*) ;; *) blocked 'runtime request path escapes repository' ;; esac
-  [[ -f "$runtime_request_path" ]] || blocked 'runtime request does not exist'
-  "$SCRIPT_DIR/runtime-contract.sh" validate-request "$runtime_request_path" >/dev/null || blocked 'runtime request is invalid'
-  request_task="$(awk -F= '$1 == "task_id" {print $2; exit}' "$runtime_request_path")"
-  request_mission="$(awk -F= '$1 == "mission" {print $2; exit}' "$runtime_request_path")"
-  request_capabilities="$(awk -F= '$1 == "required_capabilities" {print $2; exit}' "$runtime_request_path")"
-  [[ "$request_task" == "${value[task_id]}" && "$request_mission" == "${value[mission]}" ]] || blocked 'runtime request identity mismatch'
   [[ ${value[activated_roles]:-} != '' ]] || blocked 'activated_roles is required for manifest v2'
   [[ ${value[agent_receipts]:-} != '' ]] || blocked 'agent_receipts is required for manifest v2'
-  km02_requirement=${value[km02_requirement]:-NOT_REQUIRED}
-  [[ $km02_requirement == REQUIRED || $km02_requirement == NOT_REQUIRED ]] || blocked 'invalid KM-02 applicability'
   [[ ${value[km02_status]} == BLOCKED ]] || blocked 'KM-02 technical status must remain BLOCKED'
-  if [[ $km02_requirement == REQUIRED ]]; then
-    blocked 'KM-02 is required but remains unattested'
-  else
-    case ",$request_capabilities," in *,filesystem_isolation,*) blocked 'NOT_REQUIRED cannot override contractual filesystem isolation' ;; esac
+  if [[ -n ${value[runtime_request]:-} ]]; then
+    case "${value[runtime_request]}" in /*|../*|*/../*|*"/.." ) blocked 'runtime request path escapes repository' ;; esac
+    runtime_request_path="$(realpath -m -- "$repo/${value[runtime_request]}")"
+    case "$runtime_request_path" in "$repo"/*) ;; *) blocked 'runtime request path escapes repository' ;; esac
+    [[ -f "$runtime_request_path" ]] || blocked 'runtime request does not exist'
+    "$SCRIPT_DIR/runtime-contract.sh" validate-request "$runtime_request_path" >/dev/null || blocked 'runtime request is invalid'
+    request_task="$(awk -F= '$1 == "task_id" {print $2; exit}' "$runtime_request_path")"
+    request_mission="$(awk -F= '$1 == "mission" {print $2; exit}' "$runtime_request_path")"
+    request_capabilities="$(awk -F= '$1 == "required_capabilities" {print $2; exit}' "$runtime_request_path")"
+    [[ "$request_task" == "${value[task_id]}" && "$request_mission" == "${value[mission]}" ]] || blocked 'runtime request identity mismatch'
+    # A runtime request exists only for a mission that explicitly requires its
+    # capabilities. Ordinary missions omit both request and result.
+    [[ -n ${value[runtime_result]:-} ]] || blocked 'explicit runtime capability request lacks a result'
+    case "${value[runtime_result]}" in /*|../*|*/../*|*"/.." ) blocked 'runtime result path escapes repository' ;; esac
+    runtime_result_path="$(realpath -m -- "$repo/${value[runtime_result]}")"
+    case "$runtime_result_path" in "$repo"/*) ;; *) blocked 'runtime result path escapes repository' ;; esac
+    [[ -f "$runtime_result_path" ]] || blocked 'runtime result does not exist'
+    IFS=',' read -r -a required_capability_list <<< "$request_capabilities"
+    "$SCRIPT_DIR/runtime-contract.sh" require-capabilities "$runtime_result_path" "$runtime_request_path" "${required_capability_list[@]}" >/dev/null \
+      || blocked 'explicit runtime capability is not attested'
   fi
   IFS=',' read -r -a receipt_roles <<< "${value[activated_roles]}"
   declare -A receipt_seen
@@ -108,8 +112,18 @@ if [[ ${value[manifest_version]} == 2 ]]; then
     done
     [[ -n "$receipt" ]] || blocked "missing knowledge receipt: $receipt_role"
     [[ $receipt_count -eq 1 ]] || blocked "duplicate knowledge receipt: $receipt_role"
-    IFS=':' read -r _ receipt_outcome receipt_use receipt_contribution receipt_reason extra <<< "$receipt"
-    [[ -n "$receipt_outcome" && -n "$receipt_use" && -n "$receipt_contribution" && -n "$receipt_reason" && -z "${extra:-}" ]] || blocked "incomplete knowledge receipt: $receipt_role"
+    IFS=':' read -r _ receipt_proof receipt_outcome receipt_use receipt_contribution receipt_reason extra <<< "$receipt"
+    [[ -n "$receipt_proof" && "$receipt_proof" != /* && "$receipt_proof" != *:* && -n "$receipt_outcome" && -n "$receipt_use" && -n "$receipt_contribution" && -n "$receipt_reason" && -z "${extra:-}" ]] || blocked "incomplete knowledge receipt: $receipt_role"
+    case "$receipt_proof" in ../*|*/../*|*"/..") blocked "knowledge proof path escapes repository: $receipt_role" ;; esac
+    receipt_proof_path="$(realpath -m -- "$repo/$receipt_proof")"
+    case "$receipt_proof_path" in "$repo"/*) ;; *) blocked "knowledge proof path escapes repository: $receipt_role" ;; esac
+    [[ -s "$receipt_proof_path" ]] || blocked "knowledge proof is missing: $receipt_role"
+    grep -Fqx 'source=native-delegation' "$receipt_proof_path" || blocked "knowledge proof is not a native handoff: $receipt_role"
+    grep -Fqx "role=$receipt_role" "$receipt_proof_path" || blocked "knowledge proof role mismatch: $receipt_role"
+    grep -Fqx "task_id=${value[task_id]}" "$receipt_proof_path" || blocked "knowledge proof task mismatch: $receipt_role"
+    grep -Fqx "pipeline=${value[pipeline]}" "$receipt_proof_path" || blocked "knowledge proof pipeline mismatch: $receipt_role"
+    grep -q '^delegation_id=.' "$receipt_proof_path" || blocked "knowledge proof lacks delegation trace: $receipt_role"
+    grep -Fqx 'result=PASS' "$receipt_proof_path" || blocked "knowledge proof outcome is not PASS: $receipt_role"
     case "$receipt_outcome" in RECEIVED|NO_MATCH|UNAVAILABLE) ;; *) blocked "invalid receipt outcome: $receipt_role" ;; esac
     case "$receipt_contribution" in CANDIDATE) has_candidate=1 ;; NONE_JUSTIFIED|NOT_APPLICABLE) ;; *) blocked "invalid contribution decision: $receipt_role" ;; esac
     receipt_seen[$receipt_role]=1

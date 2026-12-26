@@ -145,14 +145,24 @@ EOF
 }
 
 write_native_evidence planner runtime-planner 'plan scope' "$TMP/planner.native"
+write_native_evidence backend runtime-implementation 'implement scope' "$TMP/backend.native"
 write_native_evidence qa runtime-qa 'validate scope' "$TMP/qa.native"
 for gate in g0 g1 g2 g3; do
+  case "$gate" in
+    g0) source=orchestrator-deterministic; role=orchestrator; runtime=orchestrator; mission=preflight ;;
+    g1) source=native-delegation; role=planner; runtime=runtime-planner; mission='plan scope' ;;
+    g2) source=native-delegation; role=backend; runtime=runtime-implementation; mission='implement scope' ;;
+    g3) source=native-delegation; role=qa; runtime=runtime-qa; mission='validate scope' ;;
+  esac
   cat > "$TMP/gate-$gate" <<EOF
-source=native-delegation
+source=$source
 gate=$(printf '%s' "$gate" | tr '[:lower:]' '[:upper:]')
 task_id=poc-attestation
 pipeline=feature-development
 result=PASS
+role=$role
+runtime_id=$runtime
+mission=$mission
 subject=project
 repo_root=$TMP/repo
 remote=https://example.invalid/factory.git
@@ -160,6 +170,7 @@ branch=main
 upstream=origin/main
 workspace=$TMP/repo
 EOF
+  if [ "$gate" = g0 ]; then printf 'check=sf-preflight\n' >> "$TMP/gate-$gate"; fi
 done
 cat > "$TMP/gate-g4" <<EOF
 source=collector-attestation
@@ -185,8 +196,8 @@ branch=main
 upstream=origin/main
 workspace=$TMP/repo
 diff_identity=$diff_identity
-required_agents_g0=planner,qa,reviewer
-required_agents_g1=planner,qa,reviewer
+required_agents_g0=planner,backend,qa,reviewer
+required_agents_g1=planner,backend,qa,reviewer
 agents_version_g0=1
 agents_version_g1=1
 g0_status=PASS
@@ -212,6 +223,7 @@ gate_evidence_g2=$TMP/gate-g2
 gate_evidence_g3=$TMP/gate-g3
 gate_evidence_g4=$TMP/gate-g4
 activation=planner|runtime-planner|plan scope|COMPLETED|PASS|$TMP/planner.native
+activation=backend|runtime-implementation|implement scope|COMPLETED|PASS|$TMP/backend.native
 activation=qa|runtime-qa|validate scope|COMPLETED|PASS|$TMP/qa.native
 activation=reviewer|fixture-a-reviewer-001|review implementation and security scope|COMPLETED|PASS|$TMP/evidence/attestation
 EOF

@@ -72,12 +72,20 @@ sed \
   -e 's/^km02_status=.*/km02_status=BLOCKED/' \
   -e 's|^g5_status=.*|g5_status=BLOCKED:no delivery|' \
   -e '$aactivated_roles=software-architect' \
-  -e '$aagent_receipts=software-architect:RECEIVED:used-context:NONE_JUSTIFIED:no-new-generalizable-lesson' \
+  -e '$aagent_receipts=software-architect:proof-software-architect.txt:RECEIVED:used-context:NONE_JUSTIFIED:no-new-generalizable-lesson' \
   -e '$aknowledge_reason=targeted synthetic retrieval' \
   "$TMP/nominal.tsv" >"$TMP/v2.tsv"
 mkdir -p "$TMP/repo/.codex/agents" "$TMP/repo/.codex/skills"
 cp -R "$ROOT/.codex/agents/." "$TMP/repo/.codex/agents/"
 cp -R "$ROOT/.codex/skills/software-factory" "$TMP/repo/.codex/skills/"
+cat > "$TMP/repo/proof-software-architect.txt" <<'EOF'
+source=native-delegation
+role=software-architect
+delegation_id=delegation-audit-architect
+task_id=sf-kf-scenario-01
+pipeline=audit
+result=PASS
+EOF
 cat > "$TMP/repo/runtime-request.txt" <<EOF
 contract_version=1
 kind=request
@@ -92,13 +100,27 @@ isolation_policy=none
 isolation_allowed_roots=none
 isolation_denied_roots=none
 EOF
+cat > "$TMP/repo/runtime-result.txt" <<'EOF'
+contract_version=1
+kind=result
+task_id=sf-kf-scenario-01
+runtime_kind=codex
+runtime_id=execution-opaque-01
+status=PASS
+capabilities=run_command
+capabilities_attested=run_command
+isolation_status=UNAVAILABLE
+isolation_evidence=none
+isolation_allowed_roots=none
+isolation_denied_roots=none
+evidence_source=infrastructure
+EOF
 sed -i -e '$aruntime_request=runtime-request.txt' "$TMP/v2.tsv"
-# Omitted applicability defaults to NOT_REQUIRED without a risk record.
+sed -i -e '$aruntime_result=runtime-result.txt' "$TMP/v2.tsv"
+# An ordinary mission can omit the runtime records entirely.
+sed -e '/^runtime_request=/d' -e '/^runtime_result=/d' "$TMP/v2.tsv" > "$TMP/v2-no-runtime.tsv"
+expect_pass "$CHECKER" validate --manifest "$TMP/v2-no-runtime.tsv" --repo "$TMP/repo"
 expect_pass "$CHECKER" validate --manifest "$TMP/v2.tsv" --repo "$TMP/repo"
-sed '$akm02_requirement=NOT_REQUIRED' "$TMP/v2.tsv" > "$TMP/v2-not-required.tsv"
-expect_pass "$CHECKER" validate --manifest "$TMP/v2-not-required.tsv" --repo "$TMP/repo"
-sed '$akm02_requirement=REQUIRED' "$TMP/v2.tsv" > "$TMP/v2-required.tsv"
-expect_blocked "$CHECKER" validate --manifest "$TMP/v2-required.tsv" --repo "$TMP/repo"
 sed 's/^km02_status=.*/km02_status=PASS/' "$TMP/v2.tsv" > "$TMP/v2-false-km02-pass.tsv"
 expect_blocked "$CHECKER" validate --manifest "$TMP/v2-false-km02-pass.tsv" --repo "$TMP/repo"
 sed 's/^g5_status=.*/g5_status=PASS/' "$TMP/v2.tsv" > "$TMP/v2-g5-pass.tsv"
@@ -113,10 +135,64 @@ sed -e 's/^knowledge_decision=.*/knowledge_decision=NO_MATCH/' -e 's|^wiki_sourc
 expect_pass "$CHECKER" validate --manifest "$TMP/v2-no-match.tsv" --repo "$TMP/repo"
 sed -e 's/^knowledge_decision=.*/knowledge_decision=UNAVAILABLE/' -e 's|^wiki_source=.*|wiki_source=UNAVAILABLE|' -e 's/^knowledge_transmitted=.*/knowledge_transmitted=/' -e 's/^knowledge_reason=.*/knowledge_reason=wiki-unavailable/' "$TMP/v2.tsv" > "$TMP/v2-unavailable.tsv"
 expect_pass "$CHECKER" validate --manifest "$TMP/v2-unavailable.tsv" --repo "$TMP/repo"
-sed 's/^required_capabilities=.*/required_capabilities=run_command,filesystem_isolation/' "$TMP/repo/runtime-request.txt" > "$TMP/repo/runtime-request-isolation.txt"
+sed -e 's/^required_capabilities=.*/required_capabilities=run_command,filesystem_isolation/' \
+  -e 's|^isolation_allowed_roots=none$|isolation_allowed_roots=/engineering|' \
+  -e 's|^isolation_denied_roots=none$|isolation_denied_roots=/private|' \
+  "$TMP/repo/runtime-request.txt" > "$TMP/repo/runtime-request-isolation.txt"
 sed 's|^runtime_request=.*|runtime_request=runtime-request-isolation.txt|' "$TMP/v2.tsv" > "$TMP/v2-runtime-isolation.tsv"
 expect_blocked "$CHECKER" validate --manifest "$TMP/v2-runtime-isolation.tsv" --repo "$TMP/repo"
-sed -e 's|^runtime_request=.*|runtime_request=runtime-request-isolation.txt|' -e '$akm02_requirement=NOT_REQUIRED' "$TMP/v2.tsv" > "$TMP/v2-runtime-isolation-overridden.tsv"
+sed -e 's|^runtime_request=.*|runtime_request=runtime-request-isolation.txt|' -e '/^runtime_result=/d' \
+  "$TMP/v2.tsv" > "$TMP/v2-runtime-result-missing.tsv"
+expect_blocked "$CHECKER" validate --manifest "$TMP/v2-runtime-result-missing.tsv" --repo "$TMP/repo"
+cat > "$TMP/repo/runtime-result-no-isolation.txt" <<'EOF'
+contract_version=1
+kind=result
+task_id=sf-kf-scenario-01
+runtime_kind=codex
+runtime_id=execution-opaque-02
+status=PASS
+capabilities=run_command,filesystem_isolation
+capabilities_attested=run_command
+isolation_status=UNATTESTED
+isolation_evidence=none
+isolation_allowed_roots=none
+isolation_denied_roots=none
+evidence_source=infrastructure
+EOF
+sed -e 's|^runtime_request=.*|runtime_request=runtime-request-isolation.txt|' \
+  -e 's|^runtime_result=.*|runtime_result=runtime-result-no-isolation.txt|' "$TMP/v2.tsv" > "$TMP/v2-runtime-isolation-unattested.tsv"
+expect_blocked "$CHECKER" validate --manifest "$TMP/v2-runtime-isolation-unattested.tsv" --repo "$TMP/repo"
+sed -e 's|^runtime_request=.*|runtime_request=runtime-request-isolation.txt|' \
+  -e 's|^runtime_result=.*|runtime_result=runtime-result-no-isolation.txt|' \
+  -e '$akm02_requirement=NOT_REQUIRED' "$TMP/v2.tsv" > "$TMP/v2-runtime-isolation-overridden.tsv"
 expect_blocked "$CHECKER" validate --manifest "$TMP/v2-runtime-isolation-overridden.tsv" --repo "$TMP/repo"
+cat > "$TMP/repo/runtime-result-isolation-pass.txt" <<'EOF'
+contract_version=1
+kind=result
+task_id=sf-kf-scenario-01
+runtime_kind=codex
+runtime_id=execution-opaque-03
+status=PASS
+capabilities=run_command,filesystem_isolation
+capabilities_attested=run_command,filesystem_isolation
+isolation_status=ATTESTED
+isolation_evidence=fixture-infrastructure-observation
+isolation_allowed_roots=/engineering
+isolation_denied_roots=/private
+evidence_source=infrastructure
+EOF
+sed -e 's|^runtime_request=.*|runtime_request=runtime-request-isolation.txt|' \
+  -e 's|^runtime_result=.*|runtime_result=runtime-result-isolation-pass.txt|' \
+  "$TMP/v2.tsv" > "$TMP/v2-runtime-isolation-pass.tsv"
+expect_pass "$CHECKER" validate --manifest "$TMP/v2-runtime-isolation-pass.tsv" --repo "$TMP/repo"
+sed 's/^task_id=sf-kf-scenario-01$/task_id=foreign-task/' "$TMP/repo/runtime-result-isolation-pass.txt" > "$TMP/repo/runtime-result-isolation-foreign.txt"
+sed 's|^runtime_result=.*|runtime_result=runtime-result-isolation-foreign.txt|' \
+  "$TMP/v2-runtime-isolation-pass.tsv" > "$TMP/v2-runtime-isolation-foreign.tsv"
+expect_blocked "$CHECKER" validate --manifest "$TMP/v2-runtime-isolation-foreign.tsv" --repo "$TMP/repo"
+sed -e 's|^agent_receipts=.*|agent_receipts=software-architect:missing-proof.txt:RECEIVED:used-context:NONE_JUSTIFIED:no-new-generalizable-lesson|' "$TMP/v2.tsv" > "$TMP/v2-missing-proof.tsv"
+expect_blocked "$CHECKER" validate --manifest "$TMP/v2-missing-proof.tsv" --repo "$TMP/repo"
+sed 's/^task_id=sf-kf-scenario-01$/task_id=foreign-task/' "$TMP/repo/proof-software-architect.txt" > "$TMP/repo/proof-foreign-task.txt"
+sed 's/proof-software-architect.txt/proof-foreign-task.txt/' "$TMP/v2.tsv" > "$TMP/v2-foreign-proof.tsv"
+expect_blocked "$CHECKER" validate --manifest "$TMP/v2-foreign-proof.tsv" --repo "$TMP/repo"
 
 printf 'PASS: Knowledge Factory integration scenarios\n'

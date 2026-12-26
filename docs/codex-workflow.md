@@ -43,10 +43,13 @@ non-blocking by principle when compatible.
 For SF-01/SF-02, the orchestrator initializes the required-agent list at G0 and confirms
 it at G1. Additions are versioned, justified and traced; removing an obligation requires
 requalification and human validation, with no retroactive rewrite. A native delegation
-or validated collector-attestation artifact is mandatory for each required agent. The deterministic validator
-checks manifest consistency, scope identity, Reviewer separation and G4 freshness; it
-cannot authenticate an external runtime, so manifest conformity is never equivalent to
-proof of execution. See [the manifest contract](plans/sf-01-sf-02/manifest-contract.md).
+record is mandatory for each required agent and preserves the identifier actually
+supplied by the delegation mechanism. That identifier traces the operation; it is not
+an authenticated runtime identity. Advanced runtime attestations are required only
+when a mission explicitly requests the capability they prove. The deterministic
+validator checks manifest consistency, scope identity, gate ownership, Reviewer
+separation and G4 freshness; it cannot authenticate an external runtime. See
+[the manifest contract](plans/sf-01-sf-02/manifest-contract.md).
 
 If execution is interrupted, resume only after revalidating repository identity, workspace, branch/worktree, local diff and pending gate state; do not infer completion or replace the workspace.
 
@@ -81,7 +84,14 @@ QA maps acceptance criteria to observable evidence, runs safe relevant checks, s
 
 ### G4 — Review
 
-The Reviewer independently inspects the actual diff and relevant source. The review evidence must include activation reason, reviewer identity/session, workspace and diff identity, independence from implementation and QA ownership, applicable gate, result and limitations. Findings are actionable and classified `BLOCKER`, `MAJOR` or `MINOR`, with exact locations, impact and minimal fixes. Missing scope or independence evidence is `BLOCKED`, not a pass. Owners address findings in scope and QA revalidates affected behavior.
+The Reviewer independently inspects the actual diff and relevant source. The review
+evidence must include activation reason, the available delegation identifier, workspace
+and diff identity, independence from implementation and QA ownership, applicable gate,
+result and limitations. Do not label a delegation identifier as runtime authentication.
+Findings are actionable and classified `BLOCKER`, `MAJOR` or `MINOR`, with exact
+locations, impact and minimal fixes. Missing scope or independence evidence is
+`BLOCKED`, not a pass. Owners address findings in scope and QA revalidates affected
+behavior.
 
 ### Human acceptance
 
@@ -97,12 +107,20 @@ verify relevant CI, and record remaining risks.
 
 Before G5 can pass, the adapter's deterministic preflight must verify the effective existence of every configured deliverable in its permanent destination. After G3/G4 evidence, the orchestrator may prepare a knowledge-capture candidate containing provenance, scope, anonymization and deduplication checks. A sealed candidate remains local. Promotion to a project or transversal Wiki requires final human validation at G5 and separate, scoped write authorization; neither candidate preparation nor checkpoint sealing implies publication. If the Wiki is unavailable, continue from local sources and record the degraded outcome.
 
-The SF-01/SF-02 validator must also pass before G5: missing native delegation or
-valid collector attestation, an orchestrator substitution, Reviewer overlap with
-implementation/QA, absent gate proof, or a changed in-scope diff after G4 yields
-`BLOCKED` and never emits `PASS: g5-technical`. Collector attestations are accepted
-only for an isolated Reviewer and are checked by `scripts/runtime-attestation.sh`.
-The validator emits `PASS: g5-technical` before human acceptance; only
+The SF-01/SF-02 validator checks each gate record before advancing and consolidates
+those same records at G5. Missing native delegation proof for a required agent, an
+orchestrator substitution for an independent Reviewer or implementation/QA owner,
+absent or misbound gate proof, or a changed in-scope diff after G4 yields `BLOCKED` and never emits
+`PASS: g5-technical`. G0 preflight/knowledge evidence and a Simple G1 mini-plan may
+be recorded by the orchestrator because the workflow assigns those responsibilities
+to it; they do not substitute for a required Planner, implementer, QA or Reviewer.
+Only pipeline-permitted, justified `NOT_APPLICABLE` gates may use orchestrator
+evidence. Collector attestations are accepted only for an isolated Reviewer and are
+checked by `scripts/runtime-attestation.sh`.
+Ordinary missions do not require authenticated runtime identity. An explicit request
+for a capability such as `filesystem_isolation` still requires a matching runtime
+result and verifiable attestation; a delegation ID or adapter declaration cannot
+satisfy it. The validator emits `PASS: g5-technical` before human acceptance; only
 `human_validation=APPROVED` permits `PASS: g5-final`. A G3 `BLOCKED` to `PASS` transition
 retains its initial status and explicit transition evidence; it is not retroactive.
 

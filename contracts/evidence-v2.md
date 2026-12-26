@@ -5,7 +5,7 @@ existing records remain valid and are not rewritten.
 
 ```text
 runtime_kind=<adapter identity>
-runtime_id=<runtime execution identity>
+runtime_id=<runtime execution identifier>
 capabilities=<declared capabilities>
 capabilities_attested=<capabilities proven by infrastructure>
 isolation_status=ATTESTED|UNATTESTED|UNAVAILABLE
@@ -21,6 +21,13 @@ must be backed by an observable infrastructure result. The Factory Core must use
 before treating a mandatory capability as available; for filesystem isolation the
 result roots must exactly match the request roots. An adapter declaration alone
 cannot satisfy a security capability.
+
+Ordinary native-delegation records do not require a runtime ID. Their
+`delegation_id` is an operational identifier supplied by the delegation mechanism;
+it supports correlation and does not authenticate a runtime. `runtime_id` in a
+runtime result is also an identifier, not authentication by itself. Runtime
+attestation is verified only when a mission explicitly requires the corresponding
+capability. Missing evidence never becomes an attestation PASS.
 
 ## Collector attestation
 
