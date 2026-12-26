@@ -5,7 +5,7 @@ existing software projects. The repository name reflects its initial Codex
 packaging; the Core contracts do not depend on an LLM vendor, model provider,
 agent runtime, programming stack or forge.
 
-La version de référence publiée est v1.2.0. Elle sépare les artefacts opérationnels
+La version de référence publiée est v1.2.1. Elle sépare les artefacts opérationnels
 de la Factory des livrables techniques des projets consommateurs. KM-02 reste
 techniquement `BLOCKED` et non bloquant par défaut.
 

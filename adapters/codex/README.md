@@ -22,3 +22,24 @@ filesystem profile. Therefore this adapter must report
 This is a mapping and evidence adapter, not a new orchestrator, runtime wrapper or
 security implementation. The infrastructure remains responsible for effective
 filesystem, network and credential enforcement.
+
+## Knowledge Loop v2 routing
+
+At G0, the Software Factory skill loads this adapter document before selecting a
+knowledge route. For a targeted, read-only lookup, select the discovered
+`wiki-query` skill. Select `wiki` only when the requested workflow is a Wiki
+management operation such as ingest, compile, lint or checkpoint. The allowlist
+(`engineering`, `agentic-engineering`) is checked before either route.
+
+The mission evidence records three separate facts: `knowledge_decision` is the
+consultation result; `knowledge_method` is the method actually used
+(`wiki-query`, `wiki`, `adapter-procedure` or `none`); and
+`skill_selection_proof` records whether native skill selection was attested
+(`ATTESTED`, `UNATTESTED`, `UNAVAILABLE` or `NOT_APPLICABLE`). A shell procedure
+that follows this document is recorded as `adapter-procedure`, never as an
+attested skill invocation. Missing native selection evidence does not block an
+ordinary authorized mission, but it must remain explicit in the receipt.
+The optional `adapter_instruction_load` and `adapter_instruction_evidence`
+fields separately record whether this document was loaded (`LOADED` or
+`UNAVAILABLE`) and the bounded evidence (`adapter-read` or `none`). This load
+record is not a native skill-selection proof.

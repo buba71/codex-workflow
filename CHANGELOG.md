@@ -2,6 +2,16 @@
 
 Toutes les évolutions notables de la Software Factory sont documentées ici.
 
+## [1.2.1] — 2026-12-26
+
+### Correctifs
+
+- À G0, le skill Software Factory charge et applique l’adaptateur Codex pour le
+  routage Knowledge Loop. Les reçus distinguent le résultat de consultation,
+  la méthode exécutée et le niveau de preuve de sélection du skill.
+- Les tests du contrat ne sont pas présentés comme une validation du routage
+  réel sous une version donnée de Codex CLI. KM-02 et KM-03 restent inchangés.
+
 ## [1.2.0] — 2026-12-26
 
 ### Ajouts

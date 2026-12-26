@@ -36,6 +36,16 @@ référence la preuve authentique de délégation du rôle, `outcome` vaut
 `RECEIVED`, `NO_MATCH` ou `UNAVAILABLE`, et `contribution` vaut
 `CANDIDATE`, `NONE_JUSTIFIED` ou `NOT_APPLICABLE`), et `knowledge_reason`.
 `runtime_request` et `runtime_result` sont optionnels pour une mission ordinaire.
+Les champs v2 optionnels `knowledge_method`, `skill_selection_proof` et
+`skill_selection_evidence` séparent respectivement la méthode réellement utilisée,
+le niveau de preuve de sélection native et la référence de cette preuve. Les
+valeurs de méthode sont `wiki-query`, `wiki`, `adapter-procedure` ou `none` ; les
+niveaux sont `ATTESTED`, `UNATTESTED`, `UNAVAILABLE` ou `NOT_APPLICABLE`.
+`adapter_instruction_load` (`LOADED` ou `UNAVAILABLE`) et
+`adapter_instruction_evidence` (`adapter-read` ou `none`) tracent séparément le
+chargement du document d’adaptateur ; ils ne constituent pas une preuve de
+sélection native du skill.
+L’absence de ces champs conserve la compatibilité des manifestes existants.
 Quand la mission demande explicitement une capacité runtime, `runtime_request` pointe
 vers la requête validée et liée à la tâche et mission; `runtime_result` doit être
 présent et satisfaire chaque capacité via `runtime-contract.sh`. Une requête de

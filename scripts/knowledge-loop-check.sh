@@ -74,6 +74,45 @@ else
   [[ ${value[wiki_source]} == NONE || ${value[wiki_source]} == UNAVAILABLE ]] || blocked 'non-consulted source state is invalid'
 fi
 
+# Optional v2 routing metadata. Its absence is compatible with historical
+# manifests; when present, all three fields must describe the same observation.
+if [[ -n ${value[knowledge_method]:-} || -n ${value[skill_selection_proof]:-} || -n ${value[skill_selection_evidence]:-} ]]; then
+  [[ ${value[manifest_version]} == 2 ]] || blocked 'routing metadata requires manifest v2'
+  [[ -n ${value[knowledge_method]:-} && -n ${value[skill_selection_proof]:-} && -n ${value[skill_selection_evidence]:-} ]] || blocked 'routing metadata is incomplete'
+  [[ -n ${value[adapter_instruction_load]:-} && -n ${value[adapter_instruction_evidence]:-} ]] || blocked 'routing metadata lacks adapter load evidence'
+  case ${value[knowledge_method]} in wiki-query|wiki|adapter-procedure|none) ;; *) blocked 'invalid knowledge method' ;; esac
+  case ${value[skill_selection_proof]} in ATTESTED|UNATTESTED|UNAVAILABLE|NOT_APPLICABLE) ;; *) blocked 'invalid skill selection proof' ;; esac
+  case ${value[skill_selection_evidence]} in runtime-event|adapter-record|none) ;; *) blocked 'invalid skill selection evidence' ;; esac
+  if [[ ${value[skill_selection_proof]} == ATTESTED ]]; then
+    [[ ${value[skill_selection_evidence]} == runtime-event ]] || blocked 'attested skill selection lacks runtime evidence'
+    [[ ${value[knowledge_method]} == wiki-query || ${value[knowledge_method]} == wiki ]] || blocked 'attested selection has no Wiki skill method'
+  fi
+  if [[ ${value[knowledge_method]} == adapter-procedure ]]; then
+    [[ ${value[skill_selection_proof]} == UNATTESTED || ${value[skill_selection_proof]} == UNAVAILABLE ]] || blocked 'adapter procedure cannot be natively attested'
+    [[ ${value[skill_selection_evidence]} == adapter-record ]] || blocked 'adapter procedure lacks adapter evidence'
+  fi
+  if [[ ${value[knowledge_method]} == none ]]; then
+    [[ ${value[knowledge_decision]} == NO_MATCH || ${value[knowledge_decision]} == UNAVAILABLE ]] || blocked 'none method contradicts consultation result'
+    [[ ${value[skill_selection_proof]} == NOT_APPLICABLE || ${value[skill_selection_proof]} == UNAVAILABLE ]] || blocked 'none method has invalid proof level'
+    [[ ${value[skill_selection_evidence]} == none ]] || blocked 'none method has unexpected evidence'
+  fi
+  if [[ ${value[adapter_instruction_load]} == UNAVAILABLE ]]; then
+    [[ ${value[adapter_instruction_evidence]} == none && ${value[knowledge_method]} == none ]] || blocked 'unavailable adapter requires none route'
+  fi
+fi
+
+if [[ -n ${value[adapter_instruction_load]:-} || -n ${value[adapter_instruction_evidence]:-} ]]; then
+  [[ ${value[manifest_version]} == 2 ]] || blocked 'adapter load metadata requires manifest v2'
+  [[ -n ${value[adapter_instruction_load]:-} && -n ${value[adapter_instruction_evidence]:-} ]] || blocked 'adapter load metadata is incomplete'
+  case ${value[adapter_instruction_load]} in LOADED|UNAVAILABLE) ;; *) blocked 'invalid adapter instruction load' ;; esac
+  case ${value[adapter_instruction_evidence]} in adapter-read|none) ;; *) blocked 'invalid adapter instruction evidence' ;; esac
+  if [[ ${value[adapter_instruction_load]} == LOADED ]]; then
+    [[ ${value[adapter_instruction_evidence]} == adapter-read ]] || blocked 'loaded adapter lacks read evidence'
+  else
+    [[ ${value[adapter_instruction_evidence]} == none ]] || blocked 'unavailable adapter has unexpected evidence'
+  fi
+fi
+
 if [[ ${value[manifest_version]} == 2 ]]; then
   [[ ${value[activated_roles]:-} != '' ]] || blocked 'activated_roles is required for manifest v2'
   [[ ${value[agent_receipts]:-} != '' ]] || blocked 'agent_receipts is required for manifest v2'
@@ -142,8 +181,8 @@ case ",${value[knowledge_used_by]}," in
   *,${value[selected_role]},*) ;;
   *) blocked 'selected role is not recorded as a knowledge consumer' ;;
 esac
-rg -Fq "model = \"${value[selected_model]}\"" "$role_file" || blocked 'selected model does not match the role profile'
-rg -Fq "model_reasoning_effort = \"${value[selected_effort]}\"" "$role_file" || blocked 'selected effort does not match the role profile'
+grep -Fq "model = \"${value[selected_model]}\"" "$role_file" || blocked 'selected model does not match the role profile'
+grep -Fq "model_reasoning_effort = \"${value[selected_effort]}\"" "$role_file" || blocked 'selected effort does not match the role profile'
 fi
 
 case ${value[graphify_decision]} in

@@ -35,6 +35,15 @@ for every role. A no-match or unavailable outcome is traceable degraded evidence
 not a successful consultation; neither removes the consultation decision from
 the Knowledge Loop. Knowledge policy is not filesystem
 isolation. KM-02 remains technically `BLOCKED`, but does not block by default.
+
+After qualification and before the G0 lookup, load the project adapter's runtime
+instructions. For the Codex adapter this means reading `adapters/codex/README.md`
+and recording `adapter_instruction_load=LOADED` with bounded evidence before
+the route is selected. Route a factual read-only lookup to the discovered
+`wiki-query` skill;
+reserve `wiki` for Wiki management workflows. If native skill selection cannot
+be observed, record the documented adapter procedure and an explicit
+`UNATTESTED` or `UNAVAILABLE` proof level; do not claim a native invocation.
 If the mission or runtime request explicitly requires `filesystem_isolation`,
 an unattested runtime remains blocked. No separate project risk acceptance is
 required for missions that do not require that capability.

@@ -15,6 +15,9 @@ expect_blocked() {
 }
 
 test -x "$CHECKER" || fail 'knowledge-loop checker missing'
+grep -Fq 'adapters/codex/README.md' "$ROOT/.codex/skills/software-factory/SKILL.md" || fail 'Factory skill does not load the Codex adapter'
+grep -Fq 'adapter_instruction_load=LOADED' "$ROOT/.codex/skills/software-factory/SKILL.md" || fail 'Factory skill does not record adapter load'
+grep -Fq 'wiki-query' "$ROOT/.codex/skills/software-factory/SKILL.md" || fail 'Factory skill does not apply wiki-query routing'
 
 cat >"$TMP/nominal.tsv" <<'EOF'
 manifest_version=1
@@ -135,6 +138,23 @@ sed -e 's/^knowledge_decision=.*/knowledge_decision=NO_MATCH/' -e 's|^wiki_sourc
 expect_pass "$CHECKER" validate --manifest "$TMP/v2-no-match.tsv" --repo "$TMP/repo"
 sed -e 's/^knowledge_decision=.*/knowledge_decision=UNAVAILABLE/' -e 's|^wiki_source=.*|wiki_source=UNAVAILABLE|' -e 's/^knowledge_transmitted=.*/knowledge_transmitted=/' -e 's/^knowledge_reason=.*/knowledge_reason=wiki-unavailable/' "$TMP/v2.tsv" > "$TMP/v2-unavailable.tsv"
 expect_pass "$CHECKER" validate --manifest "$TMP/v2-unavailable.tsv" --repo "$TMP/repo"
+sed -e '$aknowledge_method=adapter-procedure' -e '$askill_selection_proof=UNAVAILABLE' -e '$askill_selection_evidence=adapter-record' "$TMP/v2-unavailable.tsv" > "$TMP/v2-adapter-procedure.tsv"
+expect_blocked "$CHECKER" validate --manifest "$TMP/v2-adapter-procedure.tsv" --repo "$TMP/repo"
+sed -e '$aknowledge_method=wiki-query' -e '$askill_selection_proof=ATTESTED' -e '$askill_selection_evidence=runtime-event' -e '$aadapter_instruction_load=LOADED' -e '$aadapter_instruction_evidence=adapter-read' "$TMP/v2.tsv" > "$TMP/v2-native-route.tsv"
+expect_pass "$CHECKER" validate --manifest "$TMP/v2-native-route.tsv" --repo "$TMP/repo"
+sed -e '$aknowledge_method=wiki-query' -e '$askill_selection_proof=ATTESTED' -e '$askill_selection_evidence=runtime-event' "$TMP/v2.tsv" > "$TMP/v2-route-without-adapter.tsv"
+expect_blocked "$CHECKER" validate --manifest "$TMP/v2-route-without-adapter.tsv" --repo "$TMP/repo"
+sed -e '$aknowledge_method=wiki-query' -e '$askill_selection_proof=ATTESTED' -e '$askill_selection_evidence=none' "$TMP/v2.tsv" > "$TMP/v2-native-route-no-proof.tsv"
+expect_blocked "$CHECKER" validate --manifest "$TMP/v2-native-route-no-proof.tsv" --repo "$TMP/repo"
+sed -e '$aknowledge_method=adapter-procedure' -e '$askill_selection_proof=ATTESTED' -e '$askill_selection_evidence=adapter-record' "$TMP/v2.tsv" > "$TMP/v2-false-attested-procedure.tsv"
+expect_blocked "$CHECKER" validate --manifest "$TMP/v2-false-attested-procedure.tsv" --repo "$TMP/repo"
+sed -e '$aknowledge_method=none' -e '$askill_selection_proof=NOT_APPLICABLE' -e '$askill_selection_evidence=none' "$TMP/v2-no-match.tsv" > "$TMP/v2-none-route.tsv"
+sed -i -e '$aadapter_instruction_load=UNAVAILABLE' -e '$aadapter_instruction_evidence=none' "$TMP/v2-none-route.tsv"
+expect_pass "$CHECKER" validate --manifest "$TMP/v2-none-route.tsv" --repo "$TMP/repo"
+sed -e '$aknowledge_method=adapter-procedure' -e '$askill_selection_proof=UNAVAILABLE' -e '$askill_selection_evidence=adapter-record' -e '$aadapter_instruction_load=LOADED' -e '$aadapter_instruction_evidence=adapter-read' "$TMP/v2.tsv" > "$TMP/v2-adapter-loaded.tsv"
+expect_pass "$CHECKER" validate --manifest "$TMP/v2-adapter-loaded.tsv" --repo "$TMP/repo"
+sed -e '$aadapter_instruction_load=LOADED' -e '$aadapter_instruction_evidence=none' "$TMP/v2-native-route.tsv" > "$TMP/v2-adapter-load-no-proof.tsv"
+expect_blocked "$CHECKER" validate --manifest "$TMP/v2-adapter-load-no-proof.tsv" --repo "$TMP/repo"
 sed -e 's/^required_capabilities=.*/required_capabilities=run_command,filesystem_isolation/' \
   -e 's|^isolation_allowed_roots=none$|isolation_allowed_roots=/engineering|' \
   -e 's|^isolation_denied_roots=none$|isolation_denied_roots=/private|' \
