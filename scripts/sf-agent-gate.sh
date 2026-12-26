@@ -3,7 +3,8 @@ set -euo pipefail
 
 usage() {
   cat >&2 <<'EOF'
-usage: sf-agent-gate.sh g5 --repo PATH --remote URL --branch NAME --upstream REF
+usage: sf-agent-gate.sh verify-gate --manifest FILE --repo ROOT --gate G0|G1|G2|G3|G4 [--scope-path PATH ...]
+       sf-agent-gate.sh g5 --repo PATH --remote URL --branch NAME --upstream REF
   --workspace persistent|temporary --manifest PATH --scope-path PATH
   [--deliverable PATH ...]
 EOF
@@ -16,6 +17,184 @@ blocked() {
 }
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+
+# Incremental gate check. Gate owners record evidence, then this command checks
+# its mission binding before work advances. G5 still consolidates every gate and
+# performs the full applicability, ownership, deliverable and freshness checks.
+if [ "${1:-}" = verify-gate ]; then
+  shift
+  manifest=''; repo=''; gate=''; scope_paths=()
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --manifest|--repo|--gate|--scope-path)
+        [ "$#" -ge 2 ] || usage
+        case "$1" in
+          --manifest) manifest="$2" ;; --repo) repo="$2" ;; --gate) gate="$2" ;;
+          --scope-path) scope_paths+=("$2") ;;
+        esac
+        shift 2
+        ;;
+      *) usage ;;
+    esac
+  done
+  [ -n "$manifest" ] && [ -n "$repo" ] && [ -n "$gate" ] || usage
+  case "$gate" in G0|G1|G2|G3|G4) ;; *) usage ;; esac
+  [ -r "$manifest" ] || blocked 'mission manifest is unreadable'
+  [ -d "$repo" ] || blocked 'mission repository is missing'
+  declare -A gate_value gate_activation_id gate_activation_mission gate_activation_status gate_activation_result
+  while IFS= read -r line || [ -n "$line" ]; do
+    [ -z "$line" ] && continue
+    [[ "$line" = \#* ]] && continue
+    if [[ "$line" = activation=* ]]; then
+      IFS='|' read -r role first second status result evidence runtime_execution_id extra <<< "${line#activation=}"
+      [ -n "${role:-}" ] && [ -n "${first:-}" ] && [ -n "${second:-}" ] && [ -n "${status:-}" ] && [ -n "${result:-}" ] && [ -n "${evidence:-}" ] && [ -z "${extra:-}" ] || blocked 'malformed activation record'
+      # New records use role|delegation_id|mission|status|result|evidence.
+      # v1 records used role|runtime_id|mission|...; this field was never
+      # cryptographically authenticated and is treated only as an opaque trace.
+      gate_activation_id["$role"]="$first"
+      gate_activation_mission["$role"]="$second"
+      gate_activation_status["$role"]="${status:-}"
+      gate_activation_result["$role"]="${result:-}"
+    elif [[ "$line" == *=* ]]; then
+      key="${line%%=*}"; val="${line#*=}"
+      [ -z "${gate_value[$key]+x}" ] || blocked "duplicate manifest field: $key"
+      gate_value["$key"]="$val"
+    else
+      blocked 'malformed mission manifest line'
+    fi
+  done < "$manifest"
+
+  for field in task_id pipeline repo_root remote branch upstream workspace "${gate,,}_status" "gate_evidence_${gate,,}"; do
+    [ -n "${gate_value[$field]:-}" ] || blocked "mission manifest lacks $field"
+  done
+  [ "${gate_value[repo_root]}" = "$(git -C "$repo" rev-parse --show-toplevel)" ] || blocked 'mission repository mismatch'
+  [ "${gate_value[workspace]}" = "${gate_value[repo_root]}" ] || blocked 'mission workspace mismatch'
+  proof="${gate_value[gate_evidence_${gate,,}]}"
+  [ -s "$proof" ] || blocked "gate evidence is missing: $gate"
+  grep -Fqx "gate=$gate" "$proof" || blocked 'gate proof is misbound'
+  grep -Fqx "task_id=${gate_value[task_id]}" "$proof" || blocked 'gate proof task mismatch'
+  grep -Fqx "pipeline=${gate_value[pipeline]}" "$proof" || blocked 'gate proof pipeline mismatch'
+  grep -Fqx 'subject=project' "$proof" || blocked 'gate proof subject mismatch'
+  grep -Fqx "repo_root=${gate_value[repo_root]}" "$proof" || blocked 'gate proof repository mismatch'
+  grep -Fqx "remote=${gate_value[remote]}" "$proof" || blocked 'gate proof remote mismatch'
+  grep -Fqx "branch=${gate_value[branch]}" "$proof" || blocked 'gate proof branch mismatch'
+  grep -Fqx "upstream=${gate_value[upstream]}" "$proof" || blocked 'gate proof upstream mismatch'
+  grep -Fqx "workspace=${gate_value[workspace]}" "$proof" || blocked 'gate proof workspace mismatch'
+
+  proof_source="$(awk -F= '$1 == "source" { print $2; exit }' "$proof")"
+  proof_role="$(awk -F= '$1 == "role" { print $2; exit }' "$proof")"
+  proof_id="$(awk -F= '$1 == "delegation_id" { print substr($0, index($0, "=") + 1); exit }' "$proof")"
+  expected_result="${gate_value[${gate,,}_status]}"
+  if [ "$expected_result" = NOT_APPLICABLE ]; then
+    case "${gate_value[pipeline]}:$gate" in
+      discovery:G2|discovery:G3|discovery:G4|audit:G2|recovery:G2|feature-development:G4|bug-resolution:G4) ;;
+      *) blocked "$gate NOT_APPLICABLE is not allowed for this pipeline" ;;
+    esac
+    [ "$proof_source" = orchestrator-deterministic ] && [ "$proof_role" = orchestrator ] || blocked 'NOT_APPLICABLE proof must be deterministic orchestrator evidence'
+    grep -Fqx 'result=NOT_APPLICABLE' "$proof" || blocked 'gate proof result mismatch'
+    reason="${gate_value[${gate,,}_reason]:-}"
+    [ -n "$reason" ] || blocked 'NOT_APPLICABLE requires a reason'
+    grep -Fqx "reason=$reason" "$proof" || blocked 'gate proof reason mismatch'
+    [ "${gate_value[gate_evidence_g1]:-}" ] || blocked 'NOT_APPLICABLE requires a G1 plan proof'
+    grep -Fqx "planned_${gate,,}_status=NOT_APPLICABLE" "${gate_value[gate_evidence_g1]}" || blocked 'NOT_APPLICABLE was not planned at G1'
+    grep -Fqx "planned_${gate,,}_reason=$reason" "${gate_value[gate_evidence_g1]}" || blocked 'NOT_APPLICABLE reason differs from G1'
+    if [ "$gate" = G2 ]; then
+      [ "${#scope_paths[@]}" -gt 0 ] || blocked 'G2 NOT_APPLICABLE requires scope paths'
+      git -C "$repo" status --porcelain=v1 --untracked-files=all --ignored -- "${scope_paths[@]}" | grep -q . && blocked 'G2 NOT_APPLICABLE has an in-scope change'
+    fi
+    case "$gate" in
+      G2)
+        [ "${gate_value[implementation_delegation_id]:-${gate_value[implementation_owner]:-}}" = NONE ] || blocked 'G2 NOT_APPLICABLE has an implementation owner'
+        case ",${gate_value[required_agents_g1]:-}," in *,backend,*|*,frontend,*) blocked 'G2 NOT_APPLICABLE conflicts with a required implementer' ;; esac
+        ;;
+      G3)
+        [ "${gate_value[qa_delegation_id]:-${gate_value[qa_owner]:-}}" = NONE ] || blocked 'G3 NOT_APPLICABLE has a QA owner'
+        case ",${gate_value[required_agents_g1]:-}," in *,qa,*) blocked 'G3 NOT_APPLICABLE conflicts with required QA' ;; esac
+        ;;
+      G4)
+        [ "${gate_value[reviewer_delegation_id]:-${gate_value[reviewer_runtime_id]:-}}" = NONE ] || blocked 'G4 NOT_APPLICABLE has a Reviewer owner'
+        case ",${gate_value[required_agents_g1]:-}," in *,reviewer,*) blocked 'G4 NOT_APPLICABLE conflicts with required Reviewer' ;; esac
+        ;;
+    esac
+  else
+    [ "$expected_result" = PASS ] || blocked 'gate has not passed'
+    grep -Fqx 'result=PASS' "$proof" || blocked 'gate proof result is not PASS'
+    case "$gate:$proof_source" in
+      G0:orchestrator-deterministic)
+        [ "$proof_role" = orchestrator ] || blocked 'G0 owner is not orchestrator'
+        grep -Fqx 'check=sf-preflight' "$proof" || blocked 'G0 proof lacks deterministic preflight'
+        ;;
+      G1:native-delegation)
+        case "$proof_role" in planner|software-architect) ;; *) blocked 'G1 owner must be Planner or Software Architect' ;; esac
+        ;;
+      G1:orchestrator-deterministic)
+        [ "$(awk -F= '$1 == "simple_mini_plan" { print $2; exit }' "$proof")" = YES ] || blocked 'G1 mini-plan marker is missing'
+        case ",${gate_value[required_agents_g1]:-}," in *,planner,*|*,software-architect,*) blocked 'orchestrator cannot replace a required G1 agent' ;; esac
+        ;;
+      G2:native-delegation)
+        case "$proof_role" in backend|frontend) ;; *) blocked 'G2 owner must be an implementer' ;; esac
+        ;;
+      G3:native-delegation) [ "$proof_role" = qa ] || blocked 'G3 owner must be QA' ;;
+      G4:native-delegation) [ "$proof_role" = reviewer ] || blocked 'G4 owner must be Reviewer' ;;
+      G4:collector-attestation)
+        attestation_file="$(awk -F= '$1 == "attestation_file" { print substr($0, index($0, "=") + 1); exit }' "$proof")"
+        [ -s "$attestation_file" ] || blocked 'collector attestation is missing'
+        "$SCRIPT_DIR/runtime-attestation.sh" verify "$attestation_file" --expected-diff "${gate_value[g4_fingerprint]:-}" >/dev/null \
+          || blocked 'collector attestation is invalid'
+        ;;
+      *) blocked 'unsupported gate evidence source or owner' ;;
+    esac
+    if [ "$proof_source" = native-delegation ]; then
+      [ -n "$proof_id" ] || blocked 'native proof lacks delegation_id'
+      [ "${gate_activation_id[$proof_role]:-}" = "$proof_id" ] || blocked 'native proof delegation does not match activation'
+      proof_mission="$(awk -F= '$1 == "mission" { print substr($0, index($0, "=") + 1); exit }' "$proof")"
+      [ "${gate_activation_mission[$proof_role]:-}" = "$proof_mission" ] || blocked 'native proof mission does not match activation'
+      [ "${gate_activation_status[$proof_role]:-}" = COMPLETED ] || blocked 'native activation is not COMPLETED'
+      [ "${gate_activation_result[$proof_role]:-}" = PASS ] || blocked 'native activation result is not PASS'
+      grep -Fqx 'status=COMPLETED' "$proof" || blocked 'native proof status is not COMPLETED'
+      grep -Fqx 'result=PASS' "$proof" || blocked 'native proof result is not PASS'
+      case "$gate" in
+        G2)
+          [ "$proof_id" = "${gate_value[implementation_delegation_id]:-${gate_value[implementation_owner]:-}}" ] || blocked 'G2 delegation does not match owner manifest field'
+          ;;
+        G3)
+          [ "$proof_id" = "${gate_value[qa_delegation_id]:-${gate_value[qa_owner]:-}}" ] || blocked 'G3 delegation does not match owner manifest field'
+          ;;
+        G4)
+          [ "$proof_id" = "${gate_value[reviewer_delegation_id]:-${gate_value[reviewer_runtime_id]:-}}" ] || blocked 'G4 delegation does not match owner manifest field'
+          ;;
+      esac
+    fi
+  fi
+  if [ "$gate" = G0 ]; then
+    # G0 evidence is never reusable after interruption; run the check again.
+    "$SCRIPT_DIR/sf-preflight.sh" g0 --repo "$repo" --remote "${gate_value[remote]}" \
+      --branch "${gate_value[branch]}" --upstream "${gate_value[upstream]}" \
+      --workspace persistent --subject project >/dev/null || blocked 'G0 preflight failed on resume'
+  fi
+  if [ "$gate" = G4 ] && [ "$expected_result" = PASS ]; then
+    [ "${#scope_paths[@]}" -gt 0 ] || blocked 'G4 verification requires scope paths'
+    expected_fingerprint="${gate_value[g4_fingerprint]:-}"
+    [ -n "$expected_fingerprint" ] || blocked 'G4 fingerprint is missing'
+    proof_fingerprint="$(awk -F= '$1 == "diff_identity" { print $2; exit }' "$proof")"
+    [ "$proof_fingerprint" = "$expected_fingerprint" ] || blocked 'G4 proof fingerprint mismatch'
+    current_fingerprint="$({
+      for path in "${scope_paths[@]}"; do
+        printf 'path=%s\n' "$path"
+        printf 'head='; git -C "$repo" rev-parse "HEAD:$path" 2>/dev/null || printf 'absent\n'
+        printf 'head_diff='; git -C "$repo" diff --no-ext-diff --binary HEAD -- "$path" | sha256sum | awk '{print $1}'
+        if [ -e "$repo/$path" ] || [ -L "$repo/$path" ]; then
+          printf 'worktree='; git -C "$repo" hash-object --no-filters -- "$path"
+        else
+          printf 'worktree=absent\n'
+        fi
+      done
+    } | sha256sum | awk '{print $1}')"
+    [ "$current_fingerprint" = "$expected_fingerprint" ] || blocked 'G4 fingerprint is stale against current scope'
+  fi
+  printf 'PASS: verify-gate %s (mission-bound; runtime authentication not implied)\n' "$gate"
+  exit 0
+fi
 
 [ "${1:-}" = g5 ] || usage
 shift
@@ -61,18 +240,19 @@ for deliverable in "${deliverables[@]}"; do
   "$SCRIPT_DIR/sf-preflight.sh" g5 --repo "$repo" --remote "$remote" --branch "$branch" --upstream "$upstream" --workspace "$workspace" --deliverable "$deliverable" >/dev/null 2>&1 || blocked "SF-03 deliverable check failed: $deliverable"
 done
 
-declare -A value activation_runtime activation_mission activation_status activation_result activation_evidence
+declare -A value activation_runtime activation_execution_id activation_mission activation_status activation_result activation_evidence
 while IFS= read -r line || [ -n "$line" ]; do
   [ -z "$line" ] && continue
   [[ "$line" = \#* ]] && continue
   case "$line" in
     activation=*)
-      IFS='|' read -r role runtime mission status result evidence extra <<< "${line#activation=}"
+      IFS='|' read -r role runtime mission status result evidence runtime_execution_id extra <<< "${line#activation=}"
       [ -n "${role:-}" ] && [ -n "${runtime:-}" ] && [ -n "${mission:-}" ] && [ -n "${status:-}" ] && [ -n "${result:-}" ] && [ -n "${evidence:-}" ] && [ -z "${extra:-}" ] || blocked 'malformed activation record'
       [ -z "${activation_runtime[$role]+x}" ] || blocked "duplicate activation: $role"
       case "$status" in PENDING|RUNNING|COMPLETED|BLOCKED) ;; *) blocked "invalid agent execution status: $role" ;; esac
       case "$result" in NOT_RUN|PASS|FAIL|BLOCKED) ;; *) blocked "invalid agent result: $role" ;; esac
       activation_runtime["$role"]="$runtime"; activation_mission["$role"]="$mission"; activation_status["$role"]="$status"; activation_result["$role"]="$result"; activation_evidence["$role"]="$evidence"
+      activation_execution_id["$role"]="${runtime_execution_id:-}"
       ;;
     *=*)
       key="${line%%=*}"; val="${line#*=}"
@@ -83,7 +263,7 @@ while IFS= read -r line || [ -n "$line" ]; do
   esac
 done < "$manifest"
 
-for field in manifest_version task_id pipeline repo_root branch upstream workspace diff_identity required_agents_g0 required_agents_g1 agents_version_g0 agents_version_g1 implementation_owner qa_owner reviewer_runtime_id g4_fingerprint g5_status g5_technical_status human_validation g5_final_status g3_initial_status g3_final_status g3_transition_evidence; do
+for field in manifest_version task_id pipeline repo_root branch upstream workspace diff_identity required_agents_g0 required_agents_g1 agents_version_g0 agents_version_g1 g4_fingerprint g5_status g5_technical_status human_validation g5_final_status g3_initial_status g3_final_status g3_transition_evidence; do
   [ -n "${value[$field]:-}" ] || blocked "required manifest field is missing: $field"
 done
 [ "${value[repo_root]}" = "$repo_root" ] || blocked 'manifest repository identity mismatch'
@@ -91,6 +271,23 @@ done
 [ "${value[branch]}" = "$branch" ] || blocked 'manifest branch identity mismatch'
 [ "${value[upstream]}" = "$upstream" ] || blocked 'manifest upstream identity mismatch'
 [ "${value[manifest_version]}" = 1 ] || [ "${value[manifest_version]}" = 2 ] || blocked 'unsupported manifest version'
+if [ "${value[manifest_version]}" = 2 ]; then
+  for field in implementation_delegation_id qa_delegation_id reviewer_delegation_id; do
+    [ -n "${value[$field]:-}" ] || blocked "required manifest field is missing: $field"
+  done
+  implementation_owner_id="${value[implementation_delegation_id]}"
+  qa_owner_id="${value[qa_delegation_id]}"
+  reviewer_owner_id="${value[reviewer_delegation_id]}"
+else
+  for field in implementation_owner qa_owner reviewer_runtime_id; do
+    [ -n "${value[$field]:-}" ] || blocked "required manifest field is missing: $field"
+  done
+  # Historical v1 runtime_id fields are retained as opaque trace identifiers;
+  # they have never been authenticated by this validator.
+  implementation_owner_id="${value[implementation_owner]}"
+  qa_owner_id="${value[qa_owner]}"
+  reviewer_owner_id="${value[reviewer_runtime_id]}"
+fi
 
 canonicalize_scope_path() {
   local path="$1" canonical relative
@@ -133,7 +330,6 @@ validate_role_list() {
 }
 validate_role_list "$required_g0" G0
 validate_role_list "$required_g1" G1
-contains_role "$required_g1" reviewer || blocked 'Reviewer is not in the G1 required agent list'
 IFS=',' read -r -a g0_roles <<< "$required_g0"
 IFS=',' read -r -a g1_roles <<< "$required_g1"
 for role in "${g0_roles[@]}"; do
@@ -170,7 +366,11 @@ for role in "${g1_roles[@]}"; do
   [ -s "$evidence" ] || blocked "execution evidence is missing: $role"
   if grep -Fqx 'source=native-delegation' "$evidence"; then
     grep -Fqx "role=$role" "$evidence" || blocked "native evidence role mismatch: $role"
-    grep -Fqx "runtime_id=${activation_runtime[$role]}" "$evidence" || blocked "native evidence identity mismatch: $role"
+    if [ "${value[manifest_version]}" = 2 ]; then
+      grep -Fqx "delegation_id=${activation_runtime[$role]}" "$evidence" || blocked "native evidence delegation mismatch: $role"
+    else
+      grep -Fqx "runtime_id=${activation_runtime[$role]}" "$evidence" || blocked "legacy native evidence trace mismatch: $role"
+    fi
     grep -Fqx "mission=${activation_mission[$role]}" "$evidence" || blocked "native evidence mission mismatch: $role"
     grep -Fqx "status=${activation_status[$role]}" "$evidence" || blocked "native evidence status mismatch: $role"
     grep -Fqx 'result=PASS' "$evidence" || blocked "native evidence result is not PASS: $role"
@@ -181,7 +381,14 @@ for role in "${g1_roles[@]}"; do
       || blocked 'collector attestation is invalid: reviewer'
     grep -Fqx "task_id=${value[task_id]}" "$evidence" || blocked 'collector attestation task mismatch: reviewer'
     grep -Fqx "pipeline=${value[pipeline]}" "$evidence" || blocked 'collector attestation pipeline mismatch: reviewer'
-    grep -Fqx "runtime_id=${activation_runtime[$role]}" "$evidence" || blocked 'collector attestation identity mismatch: reviewer'
+    if [ "${value[manifest_version]}" = 2 ]; then
+      grep -Fqx "delegation_id=${activation_runtime[$role]}" "$evidence" || blocked 'collector attestation delegation mismatch: reviewer'
+      if [ -n "${activation_execution_id[$role]:-}" ]; then
+        grep -Fqx "runtime_id=${activation_execution_id[$role]}" "$evidence" || blocked 'collector runtime execution ID mismatch: reviewer'
+      fi
+    else
+      grep -Fqx "runtime_id=${activation_runtime[$role]}" "$evidence" || blocked 'legacy collector trace mismatch: reviewer'
+    fi
     grep -Fqx "mission=${activation_mission[$role]}" "$evidence" || blocked 'collector attestation mission mismatch: reviewer'
   else
     blocked "unsupported execution evidence source: $role"
@@ -189,30 +396,164 @@ for role in "${g1_roles[@]}"; do
 done
 
 for role in "${!activation_runtime[@]}"; do
+  if [ "$role" = reviewer ] && [ "${value[g4_status]:-}" = PASS ]; then
+    contains_role "$required_g1" reviewer || blocked 'Reviewer is not in the G1 required agent list'
+  fi
   contains_role "$required_g1" "$role" || blocked "activation is not required at G1: $role"
 done
 
 reviewer_runtime="${activation_runtime[reviewer]:-}"
-[ -n "$reviewer_runtime" ] || blocked 'Reviewer is required and not activated'
-[ "$reviewer_runtime" != orchestrator ] || blocked 'Reviewer cannot be the orchestrator'
-[ "$reviewer_runtime" != "${value[implementation_owner]:-}" ] || blocked 'Reviewer participated in implementation'
-[ "$reviewer_runtime" != "${value[qa_owner]:-}" ] || blocked 'Reviewer participated in QA'
-[ "${value[reviewer_runtime_id]:-}" = "$reviewer_runtime" ] || blocked 'Reviewer identity record mismatch'
+if [ "${value[g4_status]:-}" = PASS ]; then
+  contains_role "$required_g1" reviewer || blocked 'Reviewer is not in the G1 required agent list'
+  [ -n "$reviewer_runtime" ] || blocked 'Reviewer is required when G4 is PASS'
+  [ "$reviewer_runtime" != orchestrator ] || blocked 'Reviewer cannot be the orchestrator'
+  [ "$reviewer_runtime" != "$implementation_owner_id" ] || blocked 'Reviewer participated in implementation'
+  [ "$reviewer_runtime" != "$qa_owner_id" ] || blocked 'Reviewer participated in QA'
+  [ "$reviewer_owner_id" = "$reviewer_runtime" ] || blocked 'Reviewer delegation record mismatch'
+elif [ "${value[g4_status]:-}" != NOT_APPLICABLE ]; then
+  blocked 'G4 status must be PASS or NOT_APPLICABLE'
+fi
+
+pipeline="${value[pipeline]:-}"
+gate_allowed_na() {
+  local gate="$1"
+  case "$pipeline:$gate" in
+    discovery:g2|discovery:g3|discovery:g4|audit:g2|recovery:g2|feature-development:g4|bug-resolution:g4) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+gate_reason() { printf '%s' "${value[$1_reason]:-}"; }
+gate_proof_source_allowed() {
+  local gate="$1" source="$2" gate_status="${value[$1_status]:-}"
+  case "$gate:$gate_status:$source" in
+    g0:PASS:orchestrator-deterministic|g1:PASS:orchestrator-deterministic) return 0 ;;
+    g1:PASS:native-delegation|g2:PASS:native-delegation|g3:PASS:native-delegation|g4:PASS:native-delegation|g4:PASS:collector-attestation) return 0 ;;
+    g2:NOT_APPLICABLE:orchestrator-deterministic|g3:NOT_APPLICABLE:orchestrator-deterministic|g4:NOT_APPLICABLE:orchestrator-deterministic) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+gate_proof_owner_valid() {
+  local gate="$1" source="$2" proof="$3" proof_role proof_runtime proof_mission activation_role attestation_file
+  proof_role="$(awk -F= '$1 == "role" { print $2; exit }' "$proof")"
+  if [ "$source" = orchestrator-deterministic ]; then
+    proof_runtime=orchestrator
+  elif [ "${value[manifest_version]}" = 2 ]; then
+    proof_runtime="$(awk -F= '$1 == "delegation_id" { print substr($0, index($0, "=") + 1); exit }' "$proof")"
+  else
+    proof_runtime="$(awk -F= '$1 == "runtime_id" { print substr($0, index($0, "=") + 1); exit }' "$proof")"
+  fi
+  proof_mission="$(awk -F= '$1 == "mission" { print substr($0, index($0, "=") + 1); exit }' "$proof")"
+  if [ "${value[${gate}_status]:-}" = NOT_APPLICABLE ]; then
+    [ "$source" = orchestrator-deterministic ] || blocked "$gate NOT_APPLICABLE proof must be from the orchestrator"
+      [ "$proof_role" = orchestrator ] || blocked "$gate NOT_APPLICABLE proof owner is not the orchestrator"
+      if [ "${value[manifest_version]}" = 2 ]; then
+        [ "$proof_runtime" = orchestrator ] || blocked "$gate NOT_APPLICABLE proof lacks orchestrator owner"
+      else
+        [ "$proof_runtime" = orchestrator ] || blocked "$gate NOT_APPLICABLE proof lacks legacy orchestrator trace"
+      fi
+    return 0
+  fi
+  case "$gate:$source:${value[${gate}_status]:-}" in
+    g0:orchestrator-deterministic:PASS)
+      grep -Fqx 'check=sf-preflight' "$proof" || blocked 'G0 evidence lacks sf-preflight check'
+      [ "$proof_role" = orchestrator ] && [ "$proof_runtime" = orchestrator ] || blocked 'G0 evidence owner is not the orchestrator'
+      ;;
+    g0:*) blocked 'G0 evidence must come from orchestrator preflight' ;;
+    g1:orchestrator-deterministic:PASS)
+      grep -Fqx 'simple_mini_plan=YES' "$proof" || blocked 'G1 orchestrator evidence lacks simple mini-plan marker'
+      if contains_role "$required_g1" planner; then blocked 'G1 orchestrator cannot replace a required Planner'; fi
+      if contains_role "$required_g1" software-architect; then blocked 'G1 orchestrator cannot replace a required Software Architect'; fi
+      [ "$proof_role" = orchestrator ] && [ "$proof_runtime" = orchestrator ] || blocked 'G1 mini-plan evidence owner is not the orchestrator'
+      ;;
+    g1:native-delegation:PASS)
+      [ "$proof_role" = planner ] || [ "$proof_role" = software-architect ] || blocked 'G1 evidence owner is not Planner or Software Architect'
+      activation_role="$proof_role"
+      [ "${activation_runtime[$activation_role]:-}" = "$proof_runtime" ] || blocked 'G1 delegation does not match owner activation'
+      [ "${activation_mission[$activation_role]:-}" = "$proof_mission" ] || blocked 'G1 evidence mission does not match owner activation'
+      ;;
+    g2:native-delegation:PASS)
+      [ "$proof_role" = backend ] || [ "$proof_role" = frontend ] || blocked 'G2 evidence owner is not an implementer'
+      [ "$proof_runtime" = "$implementation_owner_id" ] || blocked 'G2 evidence does not match implementation owner'
+      [ "${activation_runtime[$proof_role]:-}" = "$proof_runtime" ] || blocked 'G2 delegation does not match implementer activation'
+      [ "${activation_mission[$proof_role]:-}" = "$proof_mission" ] || blocked 'G2 evidence mission does not match implementer activation'
+      ;;
+    g3:native-delegation:PASS)
+      [ "$proof_role" = qa ] || blocked 'G3 evidence owner is not QA'
+      [ "$proof_runtime" = "$qa_owner_id" ] || blocked 'G3 evidence does not match QA owner'
+      [ "${activation_runtime[qa]:-}" = "$proof_runtime" ] || blocked 'G3 delegation does not match QA activation'
+      [ "${activation_mission[qa]:-}" = "$proof_mission" ] || blocked 'G3 evidence mission does not match QA activation'
+      ;;
+    g4:native-delegation:PASS)
+      [ "$proof_role" = reviewer ] || blocked 'G4 evidence owner is not Reviewer'
+      [ "$proof_runtime" = "$reviewer_owner_id" ] || blocked 'G4 evidence does not match Reviewer owner'
+      [ "${activation_runtime[reviewer]:-}" = "$proof_runtime" ] || blocked 'G4 delegation does not match Reviewer activation'
+      [ "${activation_mission[reviewer]:-}" = "$proof_mission" ] || blocked 'G4 evidence mission does not match Reviewer activation'
+      ;;
+    g4:collector-attestation:PASS)
+      attestation_file="$(awk -F= '$1 == "attestation_file" { print substr($0, index($0, "=") + 1); exit }' "$proof")"
+      [ -s "$attestation_file" ] || blocked 'G4 collector attestation file is missing'
+      proof_role="$(awk -F= '$1 == "role" { print $2; exit }' "$attestation_file")"
+      proof_runtime="$(awk -F= '$1 == "runtime_id" { print substr($0, index($0, "=") + 1); exit }' "$attestation_file")"
+      proof_mission="$(awk -F= '$1 == "mission" { print substr($0, index($0, "=") + 1); exit }' "$attestation_file")"
+      [ "$proof_role" = reviewer ] || blocked 'G4 collector evidence owner is not Reviewer'
+      if [ "${value[manifest_version]}" = 1 ]; then
+        [ "$proof_runtime" = "$reviewer_owner_id" ] || blocked 'legacy G4 collector trace does not match Reviewer owner'
+        [ "${activation_runtime[reviewer]:-}" = "$proof_runtime" ] || blocked 'legacy G4 collector trace does not match Reviewer activation'
+      fi
+      [ "${activation_mission[reviewer]:-}" = "$proof_mission" ] || blocked 'G4 collector evidence mission does not match Reviewer activation'
+      ;;
+  esac
+}
 
 for gate in g0 g1 g2 g3 g4; do
-  [ "${value[${gate}_status]:-}" = PASS ] || blocked "required gate is not PASS: $gate"
+  gate_status="${value[${gate}_status]:-}"
+  gate_not_applicable=0
+  if [ "$gate_status" = NOT_APPLICABLE ]; then
+    if ! gate_allowed_na "$gate"; then
+      if [ "$gate" = g2 ] && [ "$pipeline" != audit ] && [ "$pipeline" != discovery ] && [ "$pipeline" != recovery ]; then
+        blocked 'G2 NOT_APPLICABLE is only allowed for the audit pipeline'
+      fi
+      blocked "$gate NOT_APPLICABLE is not allowed for pipeline $pipeline"
+    fi
+    gate_reason_value="$(gate_reason "$gate")"
+    if [ -z "$gate_reason_value" ]; then
+      if [ "$gate" = g2 ]; then blocked 'G2 NOT_APPLICABLE requires a justification'; fi
+      blocked "$gate NOT_APPLICABLE requires a justification"
+    fi
+    if [ "$gate" = g2 ] && git -C "$repo" status --porcelain=v1 --untracked-files=all --ignored -- "${scope_paths[@]}" | grep -q .; then
+      blocked 'G2 NOT_APPLICABLE requires no in-scope implementation change'
+    fi
+    case "$gate" in
+      g2)
+        [ "$implementation_owner_id" = NONE ] || blocked 'G2 NOT_APPLICABLE has an implementation owner'
+        if contains_role "$required_g1" backend || contains_role "$required_g1" frontend; then
+          blocked 'G2 NOT_APPLICABLE conflicts with a required implementer'
+        fi
+        ;;
+      g3)
+        [ "$qa_owner_id" = NONE ] || blocked 'G3 NOT_APPLICABLE has a QA owner'
+        if contains_role "$required_g1" qa; then blocked 'G3 NOT_APPLICABLE conflicts with required QA'; fi
+        ;;
+      g4)
+        [ "$reviewer_owner_id" = NONE ] || blocked 'G4 NOT_APPLICABLE has a Reviewer owner'
+        if contains_role "$required_g1" reviewer; then blocked 'G4 NOT_APPLICABLE conflicts with required Reviewer'; fi
+        ;;
+    esac
+    gate_not_applicable=1
+  else
+    [ "$gate_status" = PASS ] || blocked "required gate is not PASS: $gate"
+  fi
   proof="${value[gate_evidence_${gate}]:-}"
   [ -s "$proof" ] || blocked "gate evidence is missing: $gate"
   expected_gate="$(printf '%s' "$gate" | tr '[:lower:]' '[:upper:]')"
-  if grep -Fqx 'source=native-delegation' "$proof"; then
-    :
-  elif [ "$gate" = g4 ] && grep -Fqx 'source=collector-attestation' "$proof"; then
+  proof_source="$(awk -F= '$1 == "source" { print $2; exit }' "$proof")"
+  gate_proof_source_allowed "$gate" "$proof_source" || blocked "unsupported gate evidence source: $gate"
+  gate_proof_owner_valid "$gate" "$proof_source" "$proof"
+  if [ "$proof_source" = collector-attestation ]; then
     attestation_file="$(awk -F= '$1 == "attestation_file" { print substr($0, index($0, "=") + 1); exit }' "$proof")"
     [ -n "$attestation_file" ] || blocked 'G4 collector attestation file is missing'
     "$SCRIPT_DIR/runtime-attestation.sh" verify "$attestation_file" --expected-diff "${value[g4_fingerprint]}" >/dev/null \
       || blocked 'G4 collector attestation is invalid'
-  else
-    blocked "gate evidence source is invalid: $gate"
   fi
   grep -Fqx "gate=$expected_gate" "$proof" || blocked "gate evidence is misbound: $gate"
   grep -Fqx "task_id=${value[task_id]}" "$proof" || blocked "gate evidence task mismatch: $gate"
@@ -223,7 +564,27 @@ for gate in g0 g1 g2 g3 g4; do
   grep -Fqx "branch=$branch" "$proof" || blocked "gate evidence branch mismatch: $gate"
   grep -Fqx "upstream=$upstream" "$proof" || blocked "gate evidence upstream mismatch: $gate"
   grep -Fqx "workspace=$repo_root" "$proof" || blocked "gate evidence workspace mismatch: $gate"
-  grep -Fqx 'result=PASS' "$proof" || blocked "gate evidence result is not PASS: $gate"
+  if [ "$gate" = g0 ] && [ -n "${value[knowledge_manifest]:-}" ]; then
+    grep -Fqx "knowledge_manifest=${value[knowledge_manifest]}" "$proof" || blocked 'G0 knowledge evidence is not linked to the Knowledge Loop manifest'
+  fi
+  if [ "$gate_not_applicable" -eq 1 ]; then
+    if ! grep -Fqx 'result=NOT_APPLICABLE' "$proof"; then
+      if [ "$gate" = g2 ]; then blocked 'G2 NOT_APPLICABLE evidence result is not matching'; fi
+      blocked "$gate NOT_APPLICABLE evidence result is not matching"
+    fi
+    if ! grep -Fqx "reason=$gate_reason_value" "$proof"; then
+      if [ "$gate" = g2 ]; then blocked 'G2 NOT_APPLICABLE evidence justification is not matching'; fi
+      blocked "$gate NOT_APPLICABLE evidence justification is not matching"
+    fi
+    if [ "$gate" = g2 ] && ! grep -Fqx 'scope_change=NONE' "$proof"; then
+      blocked 'G2 NOT_APPLICABLE evidence must declare no scope change'
+    fi
+    g1_proof="${value[gate_evidence_g1]}"
+    grep -Fqx "planned_${gate}_status=NOT_APPLICABLE" "$g1_proof" || blocked "$gate NOT_APPLICABLE was not planned at G1"
+    grep -Fqx "planned_${gate}_reason=$gate_reason_value" "$g1_proof" || blocked "$gate NOT_APPLICABLE reason does not match G1 plan"
+  else
+    grep -Fqx 'result=PASS' "$proof" || blocked "gate evidence result is not PASS: $gate"
+  fi
   if [ "$gate" = g4 ]; then
     grep -Fqx "diff_identity=${value[g4_fingerprint]}" "$proof" || blocked 'G4 evidence diff fingerprint mismatch'
   fi
@@ -248,6 +609,9 @@ fi
 
 case "${value[g3_initial_status]}:${value[g3_final_status]}" in
   PASS:PASS) ;;
+  NOT_APPLICABLE:NOT_APPLICABLE)
+    [ "${value[g3_status]}" = NOT_APPLICABLE ] || blocked 'G3 applicability status is inconsistent'
+    ;;
   BLOCKED:PASS|FAIL:PASS|NOT_RUN:PASS)
     transition="${value[g3_transition_evidence]}"
     [ -s "$transition" ] || blocked 'G3 transition evidence is missing'

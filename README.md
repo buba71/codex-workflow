@@ -5,9 +5,11 @@ existing software projects. The repository name reflects its initial Codex
 packaging; the Core contracts do not depend on an LLM vendor, model provider,
 agent runtime, programming stack or forge.
 
-La release de référence actuelle est v1.0.0. Le périmètre de travail v1.1.0
-inclut SF-01 à SF-04 et KM-01 à KM-03 ; la validation humaine G5 reste une
-décision de livraison distincte.
+La version de référence publiée est v1.1.0, qui rend opérationnel le Knowledge
+Loop v2 tout en gardant KM-02 techniquement `BLOCKED` et non bloquant par défaut.
+La branche de travail v1.1.1 corrige l’applicabilité de G5 et simplifie les preuves
+de délégation; cette version reste non publiée jusqu’à la fin de ses contrôles et
+de sa livraison humaine.
 
 It provides seven bounded agent profiles, dynamic activation, planning and handoffs, G0–G5 gates, human authorization rules, and conventions for PRDs, user stories, technical plans and ADRs. It does not prescribe a programming language, framework, database, CI provider or forge.
 
@@ -23,7 +25,7 @@ deliberately after reviewing the diff and recording compatibility.
 - `docs/codex-workflow.md` — complexity levels, activation rules, gates and handoffs.
 - `templates/AGENTS.project.md` — project-specific adapter template.
 - `docs/pipelines.md` — V1 production pipelines, activation and learning loop.
-- `CHANGELOG.md` — release history and v1.1.0 scope.
+- `CHANGELOG.md` — release history for v1.1.0 and the v1.1.1 corrections in progress.
 - `docs/roadmap.md` — release readiness and deferred work.
 - `docs/knowledge-management.md` — isolated knowledge spaces, targeted retrieval and authorized capture.
 - `templates/task-metrics.md` — lightweight task measurement template.

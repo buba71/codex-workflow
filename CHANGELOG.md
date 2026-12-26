@@ -2,6 +2,30 @@
 
 Toutes les évolutions notables de la Software Factory sont documentées ici.
 
+## [1.1.1] — Unreleased
+
+### Correctifs
+
+- G5 limite G2 `NOT_APPLICABLE` aux pipelines et situations autorisés par le
+  contrat, avec justification et preuve concordantes; l’exception Audit exige
+  toujours un scope sans changement. Les gates obligatoires et tous les contrôles
+  d’identité, de provenance, de fingerprint et de validation humaine restent exigés.
+- G5 applique les responsabilités et l’applicabilité de chaque pipeline : preuve
+  d’orchestrateur/déterministe pour G0 et les cas N/A autorisés, agents natifs pour
+  les gates d’implémentation, QA et revue lorsqu’ils sont requis. Discovery et
+  Recovery diagnostic peuvent clôturer leurs gates sans implémentation selon le
+  contrat; le Reviewer n’est requis que lorsque G4 l’est. Les propriétaires,
+  missions, raisons de non-applicabilité et fingerprint restent liés au manifeste,
+  au plan G1 et aux preuves sources.
+- Les preuves ordinaires tracent les identifiants de délégation sans les présenter
+  comme des identités runtime authentifiées. Les attestations avancées sont exigées
+  seulement lorsqu’une capacité est explicitement requise; une exigence d’isolation
+  non attestée reste bloquante.
+- Chaque gate peut vérifier sa preuve avant progression; G5 consolide ces artefacts.
+  La reprise rejoue G0 et refuse les preuves dont la mission, le périmètre ou
+  l’empreinte ne correspond plus. Les reçus Knowledge Loop v2 référencent la preuve
+  du rôle au lieu de dupliquer son identité.
+
 ## [1.1.0] — 2026-12-26
 
 Évolution mineure compatible avec v1.0.0. KM-02 reste techniquement `BLOCKED`

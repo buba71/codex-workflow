@@ -74,7 +74,7 @@ fingerprint_for_scope() {
 
 fingerprint="$(fingerprint_for_scope)"
 write_manifest() {
-  local reviewer_id="${1:-runtime-reviewer}" reviewer_impl="${2:-runtime-implementer}" reviewer_qa="${3:-runtime-qa}" required="${4:-planner,backend,qa,reviewer}"
+  local reviewer_id="${1:-runtime-reviewer}" reviewer_impl="${2:-runtime-backend}" reviewer_qa="${3:-runtime-qa}" required="${4:-planner,backend,qa,reviewer}"
   local gate
   planner_evidence="$(write_evidence planner runtime-planner 'plan scope')"
   qa_evidence="$(write_evidence qa runtime-qa 'validate scope')"
@@ -82,19 +82,34 @@ write_manifest() {
   backend_evidence="$(write_evidence backend runtime-backend 'implement scope')"
   fingerprint="$(fingerprint_for_scope)"
   for gate in g0 g1 g2 g3 g4; do
+    case "$gate" in
+      g0) proof_source=orchestrator-deterministic; proof_role=orchestrator; proof_runtime=orchestrator; proof_mission=preflight ;;
+      g1) proof_source=native-delegation; proof_role=planner; proof_runtime=runtime-planner; proof_mission='plan scope' ;;
+      g2) proof_source=native-delegation; proof_role=backend; proof_runtime=runtime-backend; proof_mission='implement scope' ;;
+      g3) proof_source=native-delegation; proof_role=qa; proof_runtime=runtime-qa; proof_mission='validate scope' ;;
+      g4) proof_source=native-delegation; proof_role=reviewer; proof_runtime="$reviewer_id"; proof_mission='review diff' ;;
+    esac
     cat > "$TMP/repo/gate-proof-$gate.txt" <<EOF
-source=native-delegation
+source=$proof_source
 gate=$(printf '%s' "$gate" | tr '[:lower:]' '[:upper:]')
 task_id=sf-test
 pipeline=feature-development
 result=PASS
+role=$proof_role
+runtime_id=$proof_runtime
+mission=$proof_mission
 subject=project
 repo_root=$TMP/repo
 remote=https://example.invalid/factory.git
 branch=main
 upstream=origin/main
+remote=https://example.invalid/factory.git
 workspace=$TMP/repo
 EOF
+    if [ "$proof_source" = native-delegation ]; then
+      printf '%s\n' 'status=COMPLETED' >> "$TMP/repo/gate-proof-$gate.txt"
+    fi
+    if [ "$gate" = g0 ]; then printf '%s\n' 'check=sf-preflight' >> "$TMP/repo/gate-proof-$gate.txt"; fi
   done
   cat >> "$TMP/repo/gate-proof-g3.txt" <<'EOF'
 transition_from=BLOCKED
@@ -108,6 +123,7 @@ pipeline=feature-development
 repo_root=$TMP/repo
 branch=main
 upstream=origin/main
+remote=https://example.invalid/factory.git
 workspace=$TMP/repo
 required_agents_g0=$required
 required_agents_g1=$required
@@ -146,10 +162,286 @@ EOF
 
 write_manifest
 
+sed -i 's/^source=orchestrator-deterministic$/source=native-delegation/' "$TMP/repo/gate-proof-g0.txt"
+expect_blocked_reason 'unsupported gate evidence source: g0' "$GATE" g5 --repo "$TMP/repo" --remote https://example.invalid/factory.git --branch main --upstream origin/main --workspace persistent --manifest "$TMP/repo/manifest.txt" --deliverable deliverable.md --scope-path implementation.txt
+sed -i 's/^source=native-delegation$/source=orchestrator-deterministic/' "$TMP/repo/gate-proof-g0.txt"
 expect_pass "$GATE" g5 --repo "$TMP/repo" --remote https://example.invalid/factory.git --branch main --upstream origin/main --workspace persistent --manifest "$TMP/repo/manifest.txt" --deliverable deliverable.md --scope-path implementation.txt
 
-sed 's/^manifest_version=1$/manifest_version=2/' "$TMP/repo/manifest.txt" > "$TMP/repo/manifest.v2-missing-knowledge.txt"
+# The v2 operational schema records delegation IDs without claiming runtime
+# authentication. Knowledge receipts point at the same role proof.
+write_manifest
+mkdir -p "$TMP/repo/.codex/skills"
+cp "$ROOT/.codex/skills/software-factory/SKILL.md" "$TMP/repo/.codex/skills/software-factory.SKL"
+for path in "$TMP/repo"/evidence-*.txt "$TMP/repo"/gate-proof-*.txt; do
+  sed -i 's/^runtime_id=/delegation_id=/' "$path"
+done
+sed -i \
+  -e 's/^manifest_version=1$/manifest_version=2/' \
+  -e 's/^implementation_owner=/implementation_delegation_id=/' \
+  -e 's/^qa_owner=/qa_delegation_id=/' \
+  -e 's/^reviewer_runtime_id=/reviewer_delegation_id=/' \
+  -e '$aknowledge_manifest='$TMP'/repo/knowledge-v2.txt' \
+  -e '$aactivated_roles=planner,backend,qa,reviewer' \
+  "$TMP/repo/manifest.txt"
+printf 'knowledge_manifest=%s\n' "$TMP/repo/knowledge-v2.txt" >> "$TMP/repo/gate-proof-g0.txt"
+receipt_entries=()
+for role in planner backend qa reviewer; do
+  case "$role" in planner) proof=evidence-planner.txt ;; backend) proof=evidence-backend.txt ;; qa) proof=evidence-qa.txt ;; reviewer) proof=evidence-reviewer.txt ;; esac
+  receipt_entries+=("$role:$proof:RECEIVED:used-context:NONE_JUSTIFIED:no-new-generalizable-knowledge")
+done
+receipt_list="$(IFS=,; printf '%s' "${receipt_entries[*]}")"
+cat > "$TMP/repo/knowledge-v2.txt" <<EOF
+manifest_version=2
+task_id=sf-test
+pipeline=feature-development
+mission=feature-test
+knowledge_decision=CONSULTED
+wiki_topic=engineering
+wiki_source=wiki/topics/test-engineering.md
+wiki_query=validation contract
+knowledge_transmitted=sourced fixture context
+knowledge_used_by=planner,backend,qa,reviewer
+selected_skill=.codex/skills/software-factory.SKL
+selected_model=test-model
+selected_effort=medium
+graphify_decision=NOT_NEEDED
+graphify_reason=fixture has no code graph question
+graphify_evidence=none
+km03_status=NONE_JUSTIFIED
+human_validation=NOT_REQUIRED
+metrics_status=COLLECTED
+metrics_context_tokens=N/A:test fixture
+metrics_subagent_tokens=N/A:test fixture
+km02_status=BLOCKED
+g0_status=PASS
+g1_status=PASS
+g2_status=PASS
+g3_status=PASS
+g4_status=PASS
+g5_status=READY
+activated_roles=planner,backend,qa,reviewer
+agent_receipts=$receipt_list
+EOF
+expect_pass "$GATE" g5 --repo "$TMP/repo" --remote https://example.invalid/factory.git --branch main --upstream origin/main --workspace persistent --manifest "$TMP/repo/manifest.txt" --deliverable deliverable.md --scope-path implementation.txt
+for gate in G0 G1 G2 G3 G4; do
+  expect_pass "$GATE" verify-gate --manifest "$TMP/repo/manifest.txt" --repo "$TMP/repo" --gate "$gate" --scope-path implementation.txt
+done
+cp "$TMP/repo/gate-proof-g2.txt" "$TMP/repo/gate-proof-g2.bad.txt"
+sed -i 's/^task_id=sf-test$/task_id=foreign-task/' "$TMP/repo/gate-proof-g2.bad.txt"
+sed -i 's|^gate_evidence_g2=.*|gate_evidence_g2='$TMP'/repo/gate-proof-g2.bad.txt|' "$TMP/repo/manifest.txt"
+expect_blocked_reason 'gate proof task mismatch' "$GATE" verify-gate --manifest "$TMP/repo/manifest.txt" --repo "$TMP/repo" --gate G2
+sed -i 's|^gate_evidence_g2=.*|gate_evidence_g2='$TMP'/repo/gate-proof-g2.txt|' "$TMP/repo/manifest.txt"
+sed -i 's/^g4_fingerprint=.*/g4_fingerprint=stale-fingerprint/' "$TMP/repo/manifest.txt"
+expect_blocked "$GATE" verify-gate --manifest "$TMP/repo/manifest.txt" --repo "$TMP/repo" --gate G4 --scope-path implementation.txt
+sed -i "s/^g4_fingerprint=.*/g4_fingerprint=$fingerprint/" "$TMP/repo/manifest.txt"
+
+write_manifest
+sed -i -e 's/^required_agents_g0=planner,backend,qa,reviewer$/required_agents_g0=backend,qa,reviewer/' \
+  -e 's/^required_agents_g1=planner,backend,qa,reviewer$/required_agents_g1=backend,qa,reviewer/' \
+  -e '/^activation=planner/d' "$TMP/repo/manifest.txt"
+sed -i -e 's/^source=native-delegation$/source=orchestrator-deterministic/' \
+  -e 's/^role=planner$/role=orchestrator/' \
+  -e 's/^runtime_id=runtime-planner$/runtime_id=orchestrator/' \
+  -e 's/^mission=plan scope$/mission=simple mini-plan/' "$TMP/repo/gate-proof-g1.txt"
+printf 'simple_mini_plan=YES\n' >> "$TMP/repo/gate-proof-g1.txt"
+expect_pass "$GATE" g5 --repo "$TMP/repo" --remote https://example.invalid/factory.git --branch main --upstream origin/main --workspace persistent --manifest "$TMP/repo/manifest.txt" --deliverable deliverable.md --scope-path implementation.txt
+
+write_manifest
+sed -i -e 's/^required_agents_g0=planner,backend,qa,reviewer$/required_agents_g0=backend,qa,reviewer/' \
+  -e 's/^required_agents_g1=planner,backend,qa,reviewer$/required_agents_g1=backend,qa,reviewer/' \
+  -e '/^activation=planner/d' "$TMP/repo/manifest.txt"
+sed -i -e 's/^source=native-delegation$/source=orchestrator-deterministic/' \
+  -e 's/^role=planner$/role=orchestrator/' \
+  -e 's/^runtime_id=runtime-planner$/runtime_id=orchestrator/' \
+  -e 's/^mission=plan scope$/mission=simple mini-plan/' "$TMP/repo/gate-proof-g1.txt"
+expect_blocked_reason 'G1 orchestrator evidence lacks simple mini-plan marker' "$GATE" g5 --repo "$TMP/repo" --remote https://example.invalid/factory.git --branch main --upstream origin/main --workspace persistent --manifest "$TMP/repo/manifest.txt" --deliverable deliverable.md --scope-path implementation.txt
+
+write_manifest
+expect_pass "$GATE" g5 --repo "$TMP/repo" --remote https://example.invalid/factory.git --branch main --upstream origin/main --workspace persistent --manifest "$TMP/repo/manifest.txt" --deliverable deliverable.md --scope-path implementation.txt
+
+write_manifest
+sed -i 's/^runtime_id=runtime-backend$/runtime_id=foreign-runtime/' "$TMP/repo/gate-proof-g2.txt"
+expect_blocked_reason 'G2 evidence does not match implementation owner' "$GATE" g5 --repo "$TMP/repo" --remote https://example.invalid/factory.git --branch main --upstream origin/main --workspace persistent --manifest "$TMP/repo/manifest.txt" --deliverable deliverable.md --scope-path implementation.txt
+
+write_manifest
+sed -i 's/^mission=implement scope$/mission=other mission/' "$TMP/repo/gate-proof-g2.txt"
+expect_blocked_reason 'G2 evidence mission does not match implementer activation' "$GATE" g5 --repo "$TMP/repo" --remote https://example.invalid/factory.git --branch main --upstream origin/main --workspace persistent --manifest "$TMP/repo/manifest.txt" --deliverable deliverable.md --scope-path implementation.txt
+
+write_manifest
+sed -i 's/^source=native-delegation$/source=orchestrator-deterministic/' "$TMP/repo/gate-proof-g2.txt"
+expect_blocked_reason 'unsupported gate evidence source: g2' "$GATE" g5 --repo "$TMP/repo" --remote https://example.invalid/factory.git --branch main --upstream origin/main --workspace persistent --manifest "$TMP/repo/manifest.txt" --deliverable deliverable.md --scope-path implementation.txt
+
+prepare_audit_not_applicable() {
+  local path architect_evidence
+  write_manifest
+  architect_evidence="$(write_evidence software-architect runtime-architect 'audit architecture')"
+  for path in "$TMP/repo"/evidence-*.txt "$TMP/repo"/gate-proof-*.txt; do
+    sed -i 's/^pipeline=feature-development$/pipeline=audit/' "$path"
+  done
+  sed -i \
+    -e 's/^pipeline=feature-development$/pipeline=audit/' \
+    -e 's/^g2_status=PASS$/g2_status=NOT_APPLICABLE/' \
+    "$TMP/repo/manifest.txt"
+  printf '%s\n' 'g2_reason=no-implementation-in-scope' >> "$TMP/repo/manifest.txt"
+  printf '%s\n' 'planned_g2_status=NOT_APPLICABLE' 'planned_g2_reason=no-implementation-in-scope' >> "$TMP/repo/gate-proof-g1.txt"
+  sed -i -e 's/^source=native-delegation$/source=orchestrator-deterministic/' \
+    -e 's/^result=PASS$/result=NOT_APPLICABLE/' \
+    -e 's/^role=backend$/role=orchestrator/' \
+    -e 's/^runtime_id=runtime-backend$/runtime_id=orchestrator/' \
+    -e 's/^mission=implement scope$/mission=audit-no-implementation/' "$TMP/repo/gate-proof-g2.txt"
+  printf '%s\n' 'reason=no-implementation-in-scope' 'scope_change=NONE' >> "$TMP/repo/gate-proof-g2.txt"
+  sed -i -e 's/^required_agents_g0=.*/required_agents_g0=software-architect,qa,reviewer/' \
+    -e 's/^required_agents_g1=.*/required_agents_g1=software-architect,qa,reviewer/' \
+    -e 's/^implementation_owner=.*/implementation_owner=NONE/' \
+    -e '/^activation=planner/d' \
+    -e '/^activation=backend/d' "$TMP/repo/manifest.txt"
+  printf 'activation=software-architect|runtime-architect|audit architecture|COMPLETED|PASS|%s\n' "$architect_evidence" >> "$TMP/repo/manifest.txt"
+  sed -i -e 's/^role=planner$/role=software-architect/' \
+    -e 's/^runtime_id=runtime-planner$/runtime_id=runtime-architect/' \
+    -e 's/^mission=plan scope$/mission=audit architecture/' "$TMP/repo/gate-proof-g1.txt"
+}
+
+prepare_audit_not_applicable
+expect_pass "$GATE" g5 --repo "$TMP/repo" --remote https://example.invalid/factory.git --branch main --upstream origin/main --workspace persistent --manifest "$TMP/repo/manifest.txt" --deliverable deliverable.md --scope-path implementation.txt
+
+prepare_audit_not_applicable
+sed -i 's/^g3_status=PASS$/g3_status=NOT_APPLICABLE/' "$TMP/repo/manifest.txt"
+printf 'g3_reason=qa-is-required-for-audit\n' >> "$TMP/repo/manifest.txt"
+expect_blocked_reason 'g3 NOT_APPLICABLE is not allowed for pipeline audit' "$GATE" g5 --repo "$TMP/repo" --remote https://example.invalid/factory.git --branch main --upstream origin/main --workspace persistent --manifest "$TMP/repo/manifest.txt" --deliverable deliverable.md --scope-path implementation.txt
+
+prepare_pipeline_not_applicable() {
+  local pipeline="$1"
+  write_manifest
+  sed -i "s/^pipeline=feature-development$/pipeline=$pipeline/" "$TMP/repo"/evidence-*.txt "$TMP/repo"/gate-proof-*.txt "$TMP/repo/manifest.txt"
+  sed -i -e 's/^g2_status=PASS$/g2_status=NOT_APPLICABLE/' \
+    -e 's/^g3_status=PASS$/g3_status=NOT_APPLICABLE/' \
+    -e 's/^g4_status=PASS$/g4_status=NOT_APPLICABLE/' \
+    "$TMP/repo/manifest.txt"
+  sed -i -e 's/^result=PASS$/result=NOT_APPLICABLE/' \
+    "$TMP/repo/gate-proof-g2.txt" "$TMP/repo/gate-proof-g3.txt" "$TMP/repo/gate-proof-g4.txt"
+  printf '%s\n' 'g2_reason=no-implementation-in-scope' 'g3_reason=no-qa-required' 'g4_reason=no-independent-review-required' >> "$TMP/repo/manifest.txt"
+  printf '%s\n' \
+    'planned_g2_status=NOT_APPLICABLE' 'planned_g2_reason=no-implementation-in-scope' \
+    'planned_g3_status=NOT_APPLICABLE' 'planned_g3_reason=no-qa-required' \
+    'planned_g4_status=NOT_APPLICABLE' 'planned_g4_reason=no-independent-review-required' >> "$TMP/repo/gate-proof-g1.txt"
+  printf '%s\n' 'reason=no-implementation-in-scope' 'scope_change=NONE' >> "$TMP/repo/gate-proof-g2.txt"
+  printf '%s\n' 'reason=no-qa-required' 'scope_change=NONE' >> "$TMP/repo/gate-proof-g3.txt"
+  printf '%s\n' 'reason=no-independent-review-required' 'scope_change=NONE' >> "$TMP/repo/gate-proof-g4.txt"
+  for path in "$TMP/repo/gate-proof-g2.txt" "$TMP/repo/gate-proof-g3.txt" "$TMP/repo/gate-proof-g4.txt"; do
+    sed -i -e 's/^source=native-delegation$/source=orchestrator-deterministic/' \
+      -e 's/^role=backend$/role=orchestrator/' \
+      -e 's/^role=qa$/role=orchestrator/' \
+      -e 's/^role=reviewer$/role=orchestrator/' \
+      -e 's/^runtime_id=runtime-backend$/runtime_id=orchestrator/' \
+      -e 's/^runtime_id=runtime-qa$/runtime_id=orchestrator/' \
+      -e 's/^runtime_id=runtime-reviewer$/runtime_id=orchestrator/' \
+      -e 's/^mission=implement scope$/mission=not-applicable-by-contract/' \
+      -e 's/^mission=validate scope$/mission=not-applicable-by-contract/' \
+      -e 's/^mission=review diff$/mission=not-applicable-by-contract/' "$path"
+  done
+  if [ "$pipeline" = discovery ]; then
+    local product_evidence
+    product_evidence="$(write_evidence product-analyst runtime-product 'discovery scope')"
+    sed -i 's/^pipeline=feature-development$/pipeline=discovery/' "$product_evidence"
+    sed -i -e 's/^required_agents_g0=.*/required_agents_g0=product-analyst,planner/' \
+      -e 's/^required_agents_g1=.*/required_agents_g1=product-analyst,planner/' \
+      -e 's/^implementation_owner=.*/implementation_owner=NONE/' \
+      -e 's/^qa_owner=.*/qa_owner=NONE/' \
+      -e 's/^reviewer_runtime_id=.*/reviewer_runtime_id=NONE/' \
+      -e '/^activation=backend/d' -e '/^activation=qa/d' -e '/^activation=reviewer/d' \
+      -e 's/^g3_initial_status=BLOCKED$/g3_initial_status=NOT_APPLICABLE/' \
+      -e 's/^g3_final_status=PASS$/g3_final_status=NOT_APPLICABLE/' \
+      "$TMP/repo/manifest.txt"
+    printf 'activation=product-analyst|runtime-product|discovery scope|COMPLETED|PASS|%s\n' "$product_evidence" >> "$TMP/repo/manifest.txt"
+  fi
+}
+
+prepare_pipeline_not_applicable discovery
+expect_pass "$GATE" g5 --repo "$TMP/repo" --remote https://example.invalid/factory.git --branch main --upstream origin/main --workspace persistent --manifest "$TMP/repo/manifest.txt" --deliverable deliverable.md --scope-path implementation.txt
+
+write_manifest
+sed -i 's/^pipeline=feature-development$/pipeline=recovery/' "$TMP/repo"/evidence-*.txt "$TMP/repo"/gate-proof-*.txt "$TMP/repo/manifest.txt"
+architect_evidence="$(write_evidence software-architect runtime-architect 'recovery diagnostic')"
+sed -i 's/^pipeline=feature-development$/pipeline=recovery/' "$architect_evidence"
+sed -i 's/^g2_status=PASS$/g2_status=NOT_APPLICABLE/' "$TMP/repo/manifest.txt"
+sed -i -e 's/^source=native-delegation$/source=orchestrator-deterministic/' \
+  -e 's/^result=PASS$/result=NOT_APPLICABLE/' \
+  -e 's/^role=backend$/role=orchestrator/' \
+  -e 's/^runtime_id=runtime-backend$/runtime_id=orchestrator/' \
+  -e 's/^mission=implement scope$/mission=diagnostic-only-recovery/' "$TMP/repo/gate-proof-g2.txt"
+printf '%s\n' 'g2_reason=diagnostic-only-recovery' >> "$TMP/repo/manifest.txt"
+printf '%s\n' 'planned_g2_status=NOT_APPLICABLE' 'planned_g2_reason=diagnostic-only-recovery' >> "$TMP/repo/gate-proof-g1.txt"
+printf '%s\n' 'reason=diagnostic-only-recovery' 'scope_change=NONE' >> "$TMP/repo/gate-proof-g2.txt"
+sed -i -e 's/^required_agents_g0=.*/required_agents_g0=software-architect,planner,qa,reviewer/' \
+  -e 's/^required_agents_g1=.*/required_agents_g1=software-architect,planner,qa,reviewer/' \
+  -e 's/^implementation_owner=.*/implementation_owner=NONE/' \
+  -e '/^activation=backend/d' "$TMP/repo/manifest.txt"
+printf 'activation=software-architect|runtime-architect|recovery diagnostic|COMPLETED|PASS|%s\n' "$architect_evidence" >> "$TMP/repo/manifest.txt"
+expect_pass "$GATE" g5 --repo "$TMP/repo" --remote https://example.invalid/factory.git --branch main --upstream origin/main --workspace persistent --manifest "$TMP/repo/manifest.txt" --deliverable deliverable.md --scope-path implementation.txt
+
+write_manifest
+sed -i 's/^pipeline=feature-development$/pipeline=recovery/' "$TMP/repo"/evidence-*.txt "$TMP/repo"/gate-proof-*.txt "$TMP/repo/manifest.txt"
+architect_evidence="$(write_evidence software-architect runtime-architect 'recovery architecture')"
+sed -i 's/^pipeline=feature-development$/pipeline=recovery/' "$architect_evidence"
+sed -i -e 's/^required_agents_g0=.*/required_agents_g0=software-architect,planner,backend,qa,reviewer/' \
+  -e 's/^required_agents_g1=.*/required_agents_g1=software-architect,planner,backend,qa,reviewer/' "$TMP/repo/manifest.txt"
+printf 'activation=software-architect|runtime-architect|recovery architecture|COMPLETED|PASS|%s\n' "$architect_evidence" >> "$TMP/repo/manifest.txt"
+expect_pass "$GATE" g5 --repo "$TMP/repo" --remote https://example.invalid/factory.git --branch main --upstream origin/main --workspace persistent --manifest "$TMP/repo/manifest.txt" --deliverable deliverable.md --scope-path implementation.txt
+
+write_manifest '' '' '' 'planner,backend,qa'
+sed -i 's/^pipeline=feature-development$/pipeline=bug-resolution/' "$TMP/repo"/evidence-*.txt "$TMP/repo"/gate-proof-*.txt "$TMP/repo/manifest.txt"
+sed -i -e 's/^g4_status=PASS$/g4_status=NOT_APPLICABLE/' "$TMP/repo/manifest.txt" \
+  -e 's/^result=PASS$/result=NOT_APPLICABLE/' "$TMP/repo/gate-proof-g4.txt"
+sed -i '/^activation=reviewer/d' "$TMP/repo/manifest.txt"
+sed -i 's/^reviewer_runtime_id=.*/reviewer_runtime_id=NONE/' "$TMP/repo/manifest.txt"
+sed -i -e 's/^source=native-delegation$/source=orchestrator-deterministic/' \
+  -e 's/^role=reviewer$/role=orchestrator/' \
+  -e 's/^runtime_id=runtime-reviewer$/runtime_id=orchestrator/' \
+  -e 's/^mission=review diff$/mission=low-risk-no-independent-review/' "$TMP/repo/gate-proof-g4.txt"
+printf '%s\n' 'g4_reason=low-risk-no-independent-review' >> "$TMP/repo/manifest.txt"
+printf '%s\n' 'reason=low-risk-no-independent-review' 'scope_change=NONE' >> "$TMP/repo/gate-proof-g4.txt"
+printf '%s\n' 'planned_g4_status=NOT_APPLICABLE' 'planned_g4_reason=low-risk-no-independent-review' >> "$TMP/repo/gate-proof-g1.txt"
+expect_pass "$GATE" g5 --repo "$TMP/repo" --remote https://example.invalid/factory.git --branch main --upstream origin/main --workspace persistent --manifest "$TMP/repo/manifest.txt" --deliverable deliverable.md --scope-path implementation.txt
+
+prepare_audit_not_applicable
+printf '%s\n' 'out-of-contract implementation change' >> "$TMP/repo/implementation.txt"
+expect_blocked_reason 'G2 NOT_APPLICABLE requires no in-scope implementation change' "$GATE" g5 --repo "$TMP/repo" --remote https://example.invalid/factory.git --branch main --upstream origin/main --workspace persistent --manifest "$TMP/repo/manifest.txt" --deliverable deliverable.md --scope-path implementation.txt
+git -C "$TMP/repo" checkout -q -- implementation.txt
+
+prepare_audit_not_applicable
+for path in "$TMP/repo"/evidence-*.txt "$TMP/repo"/gate-proof-*.txt; do
+  sed -i 's/^pipeline=audit$/pipeline=feature-development/' "$path"
+done
+sed -i 's/^pipeline=audit$/pipeline=feature-development/' "$TMP/repo/manifest.txt"
+expect_blocked_reason 'G2 NOT_APPLICABLE is only allowed for the audit pipeline' "$GATE" g5 --repo "$TMP/repo" --remote https://example.invalid/factory.git --branch main --upstream origin/main --workspace persistent --manifest "$TMP/repo/manifest.txt" --deliverable deliverable.md --scope-path implementation.txt
+
+prepare_audit_not_applicable
+sed -i '/^g2_reason=/d' "$TMP/repo/manifest.txt"
+expect_blocked_reason 'G2 NOT_APPLICABLE requires a justification' "$GATE" g5 --repo "$TMP/repo" --remote https://example.invalid/factory.git --branch main --upstream origin/main --workspace persistent --manifest "$TMP/repo/manifest.txt" --deliverable deliverable.md --scope-path implementation.txt
+
+prepare_audit_not_applicable
+sed -i 's/^result=NOT_APPLICABLE$/result=PASS/' "$TMP/repo/gate-proof-g2.txt"
+expect_blocked_reason 'G2 NOT_APPLICABLE evidence result is not matching' "$GATE" g5 --repo "$TMP/repo" --remote https://example.invalid/factory.git --branch main --upstream origin/main --workspace persistent --manifest "$TMP/repo/manifest.txt" --deliverable deliverable.md --scope-path implementation.txt
+
+prepare_audit_not_applicable
+sed -i 's/^reason=no-implementation-in-scope$/reason=wrong-justification/' "$TMP/repo/gate-proof-g2.txt"
+expect_blocked_reason 'G2 NOT_APPLICABLE evidence justification is not matching' "$GATE" g5 --repo "$TMP/repo" --remote https://example.invalid/factory.git --branch main --upstream origin/main --workspace persistent --manifest "$TMP/repo/manifest.txt" --deliverable deliverable.md --scope-path implementation.txt
+
+prepare_audit_not_applicable
+sed -i '/^planned_g2_status=/d' "$TMP/repo/gate-proof-g1.txt"
+expect_blocked_reason 'g2 NOT_APPLICABLE was not planned at G1' "$GATE" g5 --repo "$TMP/repo" --remote https://example.invalid/factory.git --branch main --upstream origin/main --workspace persistent --manifest "$TMP/repo/manifest.txt" --deliverable deliverable.md --scope-path implementation.txt
+
+write_manifest
+sed -e 's/^manifest_version=1$/manifest_version=2/' \
+  -e 's/^implementation_owner=/implementation_delegation_id=/' \
+  -e 's/^qa_owner=/qa_delegation_id=/' \
+  -e 's/^reviewer_runtime_id=/reviewer_delegation_id=/' \
+  "$TMP/repo/manifest.txt" > "$TMP/repo/manifest.v2-missing-knowledge.txt"
+for path in "$TMP/repo"/evidence-*.txt "$TMP/repo"/gate-proof-*.txt; do
+  sed -i 's/^runtime_id=/delegation_id=/' "$path"
+done
 expect_blocked_reason 'manifest v2 requires a Knowledge Loop manifest' "$GATE" g5 --repo "$TMP/repo" --remote https://example.invalid/factory.git --branch main --upstream origin/main --workspace persistent --manifest "$TMP/repo/manifest.v2-missing-knowledge.txt" --deliverable deliverable.md --scope-path implementation.txt
+write_manifest
 
 sed 's/^activation=reviewer|\([^|]*\)|review diff|COMPLETED|PASS|/activation=reviewer|\1|review diff|PENDING|NOT_RUN|/' "$TMP/repo/manifest.txt" > "$TMP/repo/manifest.reviewer-pending.txt"
 expect_blocked_reason 'agent execution is not completed: reviewer' "$GATE" g5 --repo "$TMP/repo" --remote https://example.invalid/factory.git --branch main --upstream origin/main --workspace persistent --manifest "$TMP/repo/manifest.reviewer-pending.txt" --deliverable deliverable.md --scope-path implementation.txt

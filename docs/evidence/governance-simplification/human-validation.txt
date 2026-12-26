@@ -1,0 +1,9 @@
+source=explicit-human-message
+validation=APPROVED
+task_id=governance-simplification-20261226
+mission=Software Factory governance simplification and v1.1.1 delivery
+g5_technical=PASS
+scope_fingerprint=9f33c1cdf92a1b5854e5944351d293d93ff6c4fe7c84be5baf4eb2b9f19c9257
+approved_operations=finalize G5; commit; push; create PR; merge after required CI succeeds; publish annotated tag v1.1.1
+approval_time=2026-12-26
+runtime_authentication=not implied

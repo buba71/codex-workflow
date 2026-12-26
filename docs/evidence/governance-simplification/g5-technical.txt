@@ -1,0 +1,16 @@
+subject=project
+root=/home/david/workspace/codex-workflow
+remote=https://github.com/buba71/codex-workflow.git
+branch=fix/v1.1.1-gate-applicability
+upstream=origin/main
+worktree=dirty
+workspace=persistent
+PASS: g0
+manifest=conformant
+execution_evidence=native-or-collector-attestation-artifacts-present
+technical_guarantee=Git-scope-field-and-collector-attestation-consistency
+content_fingerprint=9f33c1cdf92a1b5854e5944351d293d93ff6c4fe7c84be5baf4eb2b9f19c9257
+index_control=unmerged-entry-check-separate-from-content-fingerprint
+limitation=runtime-authenticity-is-not-cryptographically-verifiable-by-this-repository
+PASS: g5-technical
+g5-final=PENDING-human-validation

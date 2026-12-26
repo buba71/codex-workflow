@@ -13,7 +13,7 @@ exécuté est `NOT_RUN` et ne permet jamais G5. Les autres résultats sont `PASS
 ou `BLOCKED`. L’orchestrateur vérifie identité et accessibilité avant chaque
 délégation et conserve la traçabilité des décisions.
 
-G5 est interdit si un gate requis est `FAIL`, `BLOCKED`, `NOT_RUN` ou `NOT_APPLICABLE` sans justification. Les preuves minimales sont le dépôt/racine/workspace, branche, upstream et diff, l’activation des rôles et sous-agents, les préflights exécutés et les résultats de gates. Les contrôles déclaratifs sont les règles ci-dessus ; les handoffs, identités et résultats sont vérifiables ; les contrôles automatisés restent ceux des outils natifs et de l’adaptateur consommateur.
+G5 est interdit si un gate requis est `FAIL`, `BLOCKED`, `NOT_RUN` ou `NOT_APPLICABLE` sans justification. Les preuves minimales sont le dépôt/racine/workspace, branche, upstream et diff, l’activation des rôles, les préflights exécutés et les résultats de gates. La source de preuve suit le responsable du gate : preuve de préflight et reçu de consultation par l’orchestrateur à G0; preuve Planner ou Software Architect à G1 lorsqu’un de ces rôles conduit le plan, ou mini-plan orchestrateur pour une mission Simple; preuve native de l’implémenteur, QA et Reviewer lorsque ces rôles sont requis. L’identifiant de délégation natif trace une opération, mais n’authentifie pas le runtime. Toute non-applicabilité doit être motivée dans le manifeste et prévue dans la preuve G1 avec le même motif. Une preuve orchestrateur de non-applicabilité n’est recevable que pour les cas décrits ci-dessous. Les contrôles automatisés restent ceux des outils natifs et de l’adaptateur consommateur.
 
 Pour SF-01/SF-02, le manifeste d’activation est initialisé à G0 puis confirmé à G1.
 Chaque agent requis doit référencer une preuve native de délégation rattachée au `task_id`,
@@ -27,11 +27,24 @@ Le contexte Wiki ou Graphify transmis à une tâche est limité à environ 1 000
 
 | Pipeline | Entrée | Agents habituels | Livrable principal | Contrôles |
 | --- | --- | --- | --- | --- |
-| Discovery | besoin ou idée | Product Analyst, Planner | périmètre, user stories, critères d’acceptation | G0–G1; G2–G4 `NOT_APPLICABLE` si non requis |
-| Audit | projet existant | Software Architect, QA, Reviewer | diagnostic sourcé, risques et priorités | G0–G1, G3–G4; G2 `NOT_APPLICABLE` si aucune modification |
-| Recovery | projet instable | Software Architect, Planner, QA, Reviewer | plan de stabilisation et preuves de régression | G0–G5 |
-| Feature Development | évolution validée | Planner, Backend et/ou Frontend, QA, Reviewer selon risque | évolution testée et revue | G0–G5 |
-| Bug Resolution | défaut reproductible | Backend ou Frontend, QA, Reviewer selon risque | correction et test de non-régression | G0–G5 |
+| Discovery | besoin ou idée | Product Analyst, Planner selon complexité | périmètre, user stories, critères d’acceptation | G0–G1; G2–G4 `NOT_APPLICABLE` si non requis |
+| Audit | projet existant | Software Architect, QA, Reviewer | diagnostic sourcé, risques et priorités | G0–G1, G3–G4; G2 `NOT_APPLICABLE` si aucun changement dans le scope |
+| Recovery | projet instable | Software Architect, Planner, QA, Reviewer; implémenteur si correction dans le scope | plan de stabilisation et preuves de régression | G0–G5; G2 `NOT_APPLICABLE` pour un diagnostic sans implémentation |
+| Feature Development | évolution validée | Planner selon complexité, Backend et/ou Frontend, QA, Reviewer selon risque | évolution testée et revue | G0–G5; G4 `NOT_APPLICABLE` seulement si le plan justifie que le risque ne requiert pas de revue indépendante |
+| Bug Resolution | défaut reproductible | Backend ou Frontend, QA, Reviewer selon risque | correction et test de non-régression | G0–G5; G4 `NOT_APPLICABLE` seulement si le plan justifie que le risque ne requiert pas de revue indépendante |
+
+G2 est `NOT_APPLICABLE` pour Discovery lorsqu’aucune implémentation n’est prévue,
+pour Audit seulement si aucun changement n’existe dans le scope déclaré, et pour
+Recovery seulement si le travail est un diagnostic sans implémentation. Ces cas
+exigent une justification non vide liée à une preuve d’orchestrateur; G5 vérifie
+l’absence de changement suivi, non suivi ou ignoré dans le scope pour les exceptions
+G2 sans implémentation. Feature Development et Bug Resolution exigent G2 `PASS`.
+G3 est `NOT_APPLICABLE` pour Discovery; les autres pipelines qui prévoient une QA
+exigent une preuve QA native. G4 est `NOT_APPLICABLE` pour Discovery et peut l’être
+pour Feature Development ou Bug Resolution si le plan documente un risque ne
+requérant pas de revue indépendante. Audit et Recovery exigent G4 `PASS`. Toute
+non-applicabilité est liée au même task et pipeline, a une justification concordante
+dans le manifeste et la preuve, et ne peut pas remplacer un rôle requis.
 
 Les pipelines de modernisation, intégration IA, livraison et maintenance restent compatibles avec ce modèle, mais ne sont pas industrialisés par la V1.
 
@@ -48,6 +61,13 @@ dépendances, runtime, services et commandes de validation réellement nécessai
 4. **G3 — QA** : QA relie les critères à des preuves reproductibles et sépare défaut applicatif et blocage d’environnement.
 5. **G4 — Review** : Reviewer réalise une revue indépendante de la diff et des risques.
 6. **G5 — Delivery** : après validation humaine, l’orchestrateur propose la capitalisation et les opérations de livraison autorisées.
+
+Chaque gate vérifie sa preuve avant le suivant; G5 consolide ces mêmes preuves. À la
+reprise, G0 est exécuté de nouveau. Les autres preuves ne sont réutilisées que si leur
+mission, dépôt, workspace, périmètre et contenu restent cohérents. G3/G4 sont invalidés
+par tout changement du contenu contrôlé et G5 revalide l’empreinte actuelle. Le Wiki
+sert à la connaissance réutilisable, pas à l’état canonique d’une mission interrompue;
+les reçus de mission restent dans son dossier de preuves.
 
 ### Règles opérationnelles Graphify
 
